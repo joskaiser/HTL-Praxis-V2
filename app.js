@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION='8.0.6';
+const APP_VERSION='8.0.7';
 const DATA_SCHEMA_VERSION=4;
 const DB_NAME='htl-praxis-db';
 const DB_STORE='app';
@@ -267,7 +267,7 @@ function unitDialog(cid,unitId,gid){
   const date=document.getElementById('mDate').value;
   if(!date)return alert('Bitte ein gültiges Datum auswählen.');
   const unitFactor=Number(document.getElementById('mUnitBonusFactor').value);if(!Number.isFinite(unitFactor)||unitFactor<0)return alert('Bitte einen gültigen Zusatzpunkte-Faktor eingeben.');
-  const data={bonusFactor:unitFactor,date,topic:document.getElementById('mTopic').value.trim()||'Einheit',notes:document.getElementById('mNotes').value,showNotesInOverview:document.getElementById('mShowNotes').checked,isSubstitution:document.getElementById('mSubstitution').checked,teacherName:document.getElementById('mUnitTeacher').value,teacherArrive:document.getElementById('mTeacherArrive').value,teacherLeave:document.getElementById('mTeacherLeave').value};
+  const data={bonusFactor:unitFactor,date,topic:document.getElementById('mTopic').value.trim()||'Einheit',notes:document.getElementById('mNotes').value,showNotesInOverview:document.getElementById('mShowNotes').checked,isSubstitution:document.getElementById('mSubstitution').checked,substitutionFor:document.getElementById('subFor807')?.value||'',teacherName:document.getElementById('mUnitTeacher').value,teacherArrive:document.getElementById('mTeacherArrive').value,teacherLeave:document.getElementById('mTeacherLeave').value};
   if(document.getElementById('mUnitCustomTime').checked){const b=readBlockEditor('unitTimeBlocks');if(!validBlocks(b))return alert('Ungültige Unterrichtszeiten');data.scheduleBlocks=b}else data.scheduleBlocks=null;
   let target=u;if(target)Object.assign(target,data);else{target={id:uid('unit'),classId:cid,groupId:gid,...data};state.units.push(target)}
   if(copiedSource){state.unitLinks||={};state.unitLinks[target.id]=JSON.parse(JSON.stringify(state.unitLinks[copiedSource.id]||[]));}
@@ -286,7 +286,7 @@ function unitDialog(cid,unitId,gid){
   const date=document.getElementById('mDate').value;
   if(!date)return alert('Bitte ein gültiges Datum auswählen.');
   const unitFactor=Number(document.getElementById('mUnitBonusFactor').value);if(!Number.isFinite(unitFactor)||unitFactor<0)return alert('Bitte einen gültigen Zusatzpunkte-Faktor eingeben.');
-  const changes={bonusFactor:unitFactor,date,topic:document.getElementById('mTopic').value.trim()||'Einheit',notes:document.getElementById('mNotes').value,showNotesInOverview:document.getElementById('mShowNotes').checked,isSubstitution:document.getElementById('mSubstitution').checked,teacherName:document.getElementById('mUnitTeacher').value,teacherArrive:document.getElementById('mTeacherArrive').value,teacherLeave:document.getElementById('mTeacherLeave').value};
+  const changes={bonusFactor:unitFactor,date,topic:document.getElementById('mTopic').value.trim()||'Einheit',notes:document.getElementById('mNotes').value,showNotesInOverview:document.getElementById('mShowNotes').checked,isSubstitution:document.getElementById('mSubstitution').checked,substitutionFor:document.getElementById('subFor807')?.value||'',teacherName:document.getElementById('mUnitTeacher').value,teacherArrive:document.getElementById('mTeacherArrive').value,teacherLeave:document.getElementById('mTeacherLeave').value};
   if(document.getElementById('mUnitCustomTime').checked){const blocks=readBlockEditor('unitTimeBlocks');if(!validBlocks(blocks))return alert('Ungültige Unterrichtszeiten');changes.scheduleBlocks=blocks}else changes.scheduleBlocks=null;
   Object.assign(u,changes);saveState();
   openLibraryFile(doc);
