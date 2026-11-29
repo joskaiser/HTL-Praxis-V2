@@ -4,7 +4,7 @@ function generalMatrixPreference(cid,gid){try{return localStorage.getItem('gener
 function generalSaveMatrixPreference(cid,gid,id){try{localStorage.setItem('general-last-checklist:'+cid+':'+(gid||'class'),id)}catch(e){}}
 function generalClassMatrix(cid, selected, gid=null){
  if(!selected)selected=generalMatrixPreference(cid,gid);
- const templates=generalTemplates(cid),t=templates.find(x=>x.id===selected)||templates[0];
+ const templates=generalTemplates(cid).map(t=>checklist805(t,cls(cid)?.groups.find(g=>g.id===gid))),t=templates.find(x=>x.id===selected)||templates[0];
  const pupils=(gid?groupStudents(cid,gid):classStudents(cid)).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'de'));
  if(!t)return;
  generalSaveMatrixPreference(cid,gid,t.id);
