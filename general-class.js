@@ -15,7 +15,7 @@ function generalClassMatrix(cid, selected, gid=null){
  document.getElementById('generalMatrixEdit').onclick=()=>anchor?generalEdit(anchor,t.id):alert('Bitte zuerst einen Schüler anlegen.');
  document.getElementById('generalMatrixNew').onclick=()=>anchor?generalEdit(anchor,null):alert('Bitte zuerst einen Schüler anlegen.');
  document.querySelectorAll('[data-general-student]').forEach(el=>{
-  const commit=()=>{const d=generalData(el.dataset.generalStudent,t.id);d.values[el.dataset.generalItem]=el.type==='checkbox'?el.checked:el.value;saveState()};
+  const commit=()=>{const d=generalData(el.dataset.generalStudent,t.id);d.values[el.dataset.generalItem]=el.type==='checkbox'?el.checked:el.value;if(el.type==='checkbox'){d.returnedAt??={};if(el.checked)d.returnedAt[el.dataset.generalItem]=new Date().toLocaleDateString('sv-SE');else delete d.returnedAt[el.dataset.generalItem]}saveState()};
   el.addEventListener(el.type==='checkbox'?'change':'input',commit);
   if(el.type!=='checkbox')el.addEventListener('change',commit);
  });
