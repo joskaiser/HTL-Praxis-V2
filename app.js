@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION='8.0.10';
+const APP_VERSION='8.0.11';
 const DATA_SCHEMA_VERSION=4;
 const DB_NAME='htl-praxis-db';
 const DB_STORE='app';
