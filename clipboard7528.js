@@ -15,6 +15,8 @@ function imageIntake7528(options){
  overlay.querySelector('[data-cancel]').onclick=close;
  overlay.querySelector('[data-select]').onclick=()=>input.click();
  const camera=document.createElement('input');camera.type='file';camera.accept='image/*';camera.setAttribute('capture','environment');camera.hidden=true;overlay.appendChild(camera);
+ const scan=document.createElement('button');scan.className='btn secondary';scan.textContent='Dokument scannen';overlay.querySelector('[data-camera]').after(scan);
+ const scanInput=document.createElement('input');scanInput.type='file';scanInput.accept='image/*';scanInput.setAttribute('capture','environment');scanInput.hidden=true;overlay.append(scanInput);scan.onclick=()=>scanInput.click();scanInput.onchange=async()=>{const f=scanInput.files?.[0];if(!f)return;try{const result=await scanPreview813(f);if(result)await receive(result)}catch(e){status.textContent='Scan: '+e.message}scanInput.value=''};
  overlay.querySelector('[data-camera]').onclick=()=>camera.click();camera.onchange=()=>{if(camera.files?.[0])receive(camera.files[0]);camera.value=''};
  input.onchange=()=>{if(input.files?.[0])receive(input.files[0])};
  overlay.addEventListener('dragover',e=>{e.preventDefault();drop.style.borderColor='#1684d8'});
@@ -23,3 +25,7 @@ function imageIntake7528(options){
  document.addEventListener('paste',paste,true);document.addEventListener('keydown',key,true);
  document.body.append(overlay);
 }
+
+function scanPreview813(file){return new Promise((resolve,reject)=>{
+ const im=new Image(),url=URL.createObjectURL(file);im.onerror=()=>{URL.revokeObjectURL(url);reject(Error('Bild nicht lesbar'))};im.onload=()=>{URL.revokeObjectURL(url);const panel=document.createElement('div');panel.style.cssText='position:fixed;inset:0;z-index:2147483640;background:white;color:#222;padding:16px;overflow:auto';panel.innerHTML='<h2>Dokument scannen</h2><canvas style="max-width:100%;max-height:65vh;display:block;margin:auto"></canvas><label>Darstellung <select><option value="none">Farbe</option><option value="grayscale(1)">Graustufen</option><option value="grayscale(1) contrast(2)">Kontrast</option></select></label> <button class="btn secondary" data-rotate>Drehen</button> <button class="btn secondary" data-cancel>Abbrechen</button> <button class="btn" data-save>Scan übernehmen</button>';document.body.append(panel);const c=panel.querySelector('canvas'),ctx=c.getContext('2d'),sel=panel.querySelector('select');let angle=0;function draw(){const scale=Math.min(1,1800/Math.max(im.width,im.height)),w=Math.round(im.width*scale),h=Math.round(im.height*scale);c.width=angle%180?h:w;c.height=angle%180?w:h;ctx.translate(c.width/2,c.height/2);ctx.rotate(angle*Math.PI/180);ctx.filter=sel.value;ctx.drawImage(im,-w/2,-h/2,w,h)}draw();sel.onchange=draw;panel.querySelector('[data-rotate]').onclick=()=>{angle=(angle+90)%360;draw()};panel.querySelector('[data-cancel]').onclick=()=>{panel.remove();resolve(null)};panel.querySelector('[data-save]').onclick=()=>c.toBlob(b=>{if(!b)return reject(Error('Scan konnte nicht gespeichert werden'));panel.remove();resolve(new File([b],'Scan_'+Date.now()+'.jpg',{type:'image/jpeg'}))},'image/jpeg',.82)};im.src=url;
+})}
