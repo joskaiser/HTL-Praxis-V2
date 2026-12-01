@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION='8.0.11';
+const APP_VERSION='8.0.12';
 const DATA_SCHEMA_VERSION=4;
 const DB_NAME='htl-praxis-db';
 const DB_STORE='app';
@@ -426,7 +426,7 @@ async function getGraphToken(interactive=true){
  const app=await readyMsal();let acc=selectedMicrosoftAccount(app);
  if(!acc){
   if(!interactive)throw new Error('Microsoft-Anmeldung erforderlich: Bitte das Konto im OneDrive-Fenster auswaehlen.');
-  await app.loginRedirect({scopes:GRAPH_SCOPES,prompt:'select_account'});return null;
+  await idbSet('state',state);await app.loginRedirect({scopes:GRAPH_SCOPES,prompt:'select_account'});return null;
  }
  try{
   const result=await app.acquireTokenSilent({account:acc,scopes:GRAPH_SCOPES});
@@ -434,7 +434,7 @@ async function getGraphToken(interactive=true){
   return result.accessToken;
  }catch(e){
   if(!interactive)throw e;
-  await app.acquireTokenRedirect({scopes:GRAPH_SCOPES,account:acc});return null;
+  await idbSet('state',state);await app.acquireTokenRedirect({scopes:GRAPH_SCOPES,account:acc});return null;
  }
 }
 // The public GitHub Pages shell is not a security boundary. Keep all application UI
@@ -485,13 +485,14 @@ async function reauthenticateMicrosoft(useRedirect=false){
  if(!window.msal){alert('Microsoft-Anmeldemodul konnte nicht geladen werden.');return}
  try{
   const app=await readyMsal();
-  await app.loginRedirect({scopes:GRAPH_SCOPES,prompt:'select_account'});
+  await idbSet('state',state);await app.loginRedirect({scopes:GRAPH_SCOPES,prompt:'select_account'});
  }catch(e){alert('Microsoft-Anmeldung konnte nicht gestartet werden: '+(e?.message||String(e)))}
 }
 
 function isMicrosoftAuthError(message){return /invalid_authentication_token|unauthorized|login_required|interaction_required|consent_required|Microsoft-Anmeldung ist abgelaufen|Microsoft-Anmeldung erforderlich|kein gültiges Zugriffstoken/i.test(String(message||''))}
 function syncErrorGerman(error){
  const raw=String(error?.message||error||'Unbekannter Fehler');
+ if(/interaction_in_progress/i.test(raw))return 'Microsoft-Anmeldung läuft bereits. Bitte App im normalen Browser öffnen und Anmeldung abschließen. Lokale Daten nicht löschen.';
  const status=Number(error?.status)||0;
  if(status===401||/invalid_authentication_token|unauthorized|login_required|interaction_required|consent_required/i.test(raw))return 'Die Microsoft-Anmeldung ist abgelaufen oder nicht mehr gültig. Bitte erneut anmelden. Lokale Daten bleiben erhalten.';
  if(status===403)return 'OneDrive verweigert den Zugriff (HTTP 403). Bitte Konto und Dateiberechtigungen prüfen. Lokale Daten bleiben erhalten.';
@@ -523,7 +524,8 @@ const SYNC_BASE_KEY='sync-base-v754';
 const SYNC_KEYS=['schoolYears','activeYear','classes','students','units','records','curriculum','roomPlans','roomLayouts','rooms','classRooms','groupRooms','scripts','scriptLibrary','materials','settings'];
 const isPlain=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
 const cloneData=x=>x===undefined?undefined:JSON.parse(JSON.stringify(x));
-function syncData(st){const out={};for(const k of Object.keys(st||{})){if(k==='sync'||k==='version')continue;out[k]=cloneData(st[k])}if(out.settings){delete out.settings.clientId;delete out.settings.tenantId;delete out.settings.autoSync}return out}
+function stripDevicePrefs(settings){if(!settings)return;delete settings.clientId;delete settings.tenantId;delete settings.autoSync;delete settings.classSections807;if(settings.dashboard807){delete settings.dashboard807.collapsed;if(!Object.keys(settings.dashboard807).length)delete settings.dashboard807;}}
+function syncData(st){const out={};for(const k of Object.keys(st||{})){if(k==='sync'||k==='version')continue;out[k]=cloneData(st[k])}stripDevicePrefs(out.settings);return out}
 function dataEqual(a,b){return JSON.stringify(a)===JSON.stringify(b)}
 function dataFingerprint(st){return JSON.stringify(syncData(st))}
 function itemArray(a){return Array.isArray(a)&&a.every(x=>isPlain(x)&&typeof x.id==='string')}
@@ -549,7 +551,7 @@ function mergeThree(base,local,remote,path,conflicts,resolutions={}){
  conflicts.push({path,local:cloneData(local),remote:cloneData(remote)});
  return cloneData(local);
 }
-function applySyncData(merged){const device={clientId:state.settings?.clientId,tenantId:state.settings?.tenantId,autoSync:state.settings?.autoSync};const oldSync=state.sync||{};state=migrate({...state,...merged,settings:{...(merged.settings||{}),...device},sync:oldSync});}
+function applySyncData(merged){const device={clientId:state.settings?.clientId,tenantId:state.settings?.tenantId,autoSync:state.settings?.autoSync};const collapsed=cloneData(state.settings?.dashboard807?.collapsed||{}),sections=cloneData(state.settings?.classSections807||{});const oldSync=state.sync||{};state=migrate({...state,...merged,settings:{...(merged.settings||{}),...device},sync:oldSync});(state.settings.dashboard807??={}).collapsed=collapsed;state.settings.classSections807=sections;}
 async function getSyncBase(){return await idbGet(SYNC_BASE_KEY)}
 // Lokale Sicherheitskopien vor jedem Datenwechsel. Keine Schuelerdaten in localStorage.
 async function saveSyncSafetySnapshot(reason){
@@ -590,11 +592,11 @@ async function syncNow({silent=false,downloadOnly=false,resolutions={}}={}){
   if(!token){syncProgress(12,'Microsoft-Anmeldung erforderlich – kein Datenabgleich erfolgt','error');return false} // Redirect-Anmeldung laeuft
   syncProgress(25,'OneDrive-Datenstand pruefen');
   const root=await appRoot(token),meta=await remoteMeta(token,root.id);
-  let base=await getSyncBase();
+  let base=await getSyncBase();if(base)base=syncData(base);
   if(!meta){
    if(downloadOnly){syncProgress(25,'Kein Cloud-Datenstand vorhanden','error');if(!silent)alert('Noch kein Datenbestand in OneDrive.');return false}
    await saveSyncSafetySnapshot('Vor erstem OneDrive-Abgleich');
-   const payload=cloneData(state);payload.sync={};
+   const payload=cloneData(state);payload.sync={};stripDevicePrefs(payload.settings);
    const saved=await uploadJson(token,root.id,'htl-praxis-data.json',payload,{'If-None-Match':'*'});
    if(before!==dataFingerprint(state))throw Error('Waehrend des Abgleichs wurden weitere lokale Aenderungen vorgenommen. Bitte erneut synchronisieren.');
    const initialMeta=await remoteMeta(token,root.id);
@@ -645,7 +647,7 @@ async function syncNow({silent=false,downloadOnly=false,resolutions={}}={}){
   await saveSyncSafetySnapshot('Vor OneDrive-Upload und Datenzusammenfuehrung');
   await makeRemoteBackup(token,root.id,remoteRaw);
   if(before!==dataFingerprint(state))throw Error('Lokale Daten wurden während der Sicherung geändert. Bitte erneut synchronisieren.');
-  const payload={...remote,...merged,sync:{}};
+  const payload={...remote,...merged,sync:{}};stripDevicePrefs(payload.settings);
   syncProgress(85,'Daten sicher zu OneDrive uebertragen');
   const saved=await uploadJson(token,root.id,'htl-praxis-data.json',payload,{'If-Match':meta.eTag});
   syncProgress(92,'OneDrive-Upload überprüfen');
@@ -681,9 +683,9 @@ function syncFieldName(key){return SYNC_FIELD_LABELS[key]||key.replace(/([a-zä�
 function syncConflictDescription(path){
  const parts=String(path).match(/[^.\[\]]+/g)||[];
  const section=parts[0]||'',id=parts[1]||'';
- const unit=state.units?.find(u=>u.id===id);
- const pupil=state.students?.find(s=>s.id===id);
- const klass=state.classes?.find(c=>c.id===id);
+ const unit=section==='units'?state.units?.find(u=>u.id===id):null;
+ const pupil=section==='students'?state.students?.find(s=>s.id===id):null;
+ const klass=section==='classes'?state.classes?.find(c=>c.id===id):null;
  const groupFor=(cid,gid)=>state.classes?.find(c=>c.id===cid)?.groups?.find(g=>g.id===gid);
  let location=[];
  if(unit){const c=cls(unit.classId),g=groupFor(unit.classId,unit.groupId);location=[c?.code,g?.name,unit.date?fmtDate(unit.date):'',unit.topic].filter(Boolean);}
@@ -706,23 +708,24 @@ function syncConflictValue(v,path=""){
  if(field==="absent"&&typeof v==="boolean")return v?"Ganztägig abwesend":"Nicht ganztägig abwesend";
  if(v===undefined)return 'Nicht vorhanden / gelöscht';
  if(v===null)return 'Leer (null)';
- if(typeof v==='boolean')return v?'Ja':'Nein';
+ if(typeof v==='boolean')return v?'Ja – aktiviert / zutreffend':'Nein – deaktiviert / nicht zutreffend';
  if(typeof v==='string'){
   if(!v)return 'Leer';
   if(/^data:image\//.test(v))return 'Bild / Unterschrift vorhanden (Bilddaten ausgeblendet)';
-  return v.length>1200?v.slice(0,1200)+' … (gekürzt)':v;
+  return v;
  }
  if(typeof v==='number')return String(v).replace('.',',');
- const value=JSON.stringify(v,null,2);
- return value.length>1800?value.slice(0,1800)+' … (gekürzt)':value;
+ const value=JSON.stringify(v,(k,x)=>typeof x==='string'&&/^data:/.test(x)?'[Datei/Bild vorhanden]':x,2);
+ return value;
 }
 function showSyncConflicts(conflicts,previous={}){
- const visible=conflicts.slice(0,40);
+ const visible=conflicts;
  const rows=visible.map((c,i)=>{
   const d=syncConflictDescription(c.path);
+  const context=escapeHtml(d.location+' · '+d.field);
   const option=(kind,num,value)=>`<label class="sync-choice-card" style="display:block;border:2px solid #cbd5e1;border-radius:12px;padding:14px;cursor:pointer;min-width:0;margin:10px 0">
    <div style="display:flex;align-items:center;gap:10px"><input type="radio" name="confChoice${i}" data-resolve="${i}" value="${kind}" ${previous[c.path]===kind?'checked':''} style="width:22px;height:22px;flex-shrink:0"><strong>${kind==='local'?'Lokale Version – dieses Gerät':'Cloudversion – OneDrive'} übernehmen</strong></div>
-   <div class="small" style="margin:8px 0 4px">Inhalt dieser Version:</div>
+   <div class="small" style="margin:8px 0 4px">Betroffen: ${context}</div>
    <pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;margin:0;padding:10px;border-radius:8px;background:rgba(125,125,125,.08);font:inherit">${escapeHtml(syncConflictValue(value,c.path))}</pre>${typeof value==='string'&&/^data:image\/(png|jpeg|webp|gif);base64,/.test(value)?`<img src="${escapeHtml(value)}" style="max-width:100%;max-height:240px" alt="Bild dieser Version">`:''}
   </label>`;
   return `<section class="sync-conflict-item" style="border:1px solid #cbd5e1;border-radius:12px;padding:14px;margin:12px 0">
@@ -732,7 +735,7 @@ function showSyncConflicts(conflicts,previous={}){
    ${option('local',1,c.local)}${option('remote',2,c.remote)}
   </section>`;
  }).join('');
- openModal(`<h2>Unterschiedliche Daten gefunden</h2><p>Welche Daten möchtest du übernehmen? Die lokale Version stammt von diesem Gerät, die Cloudversion aus OneDrive. <b>Vergleiche die angezeigten Werte.</b> Erst nach Bestätigung werden Änderungen synchronisiert.</p>${rows}${conflicts.length>40?'<p>Mehr als 40 Unterschiede: Bitte zuerst Daten sichern und manuell prüfen.</p>':''}<div class="modal-actions"><button type="button" class="btn secondary" id="confAllLocal">Überall lokal</button><button type="button" class="btn secondary" id="confAllCloud">Überall OneDrive</button></div><div class="modal-actions"><button class="btn secondary" id="confBackup">Backup exportieren</button><button class="btn secondary" id="confClose">Abbrechen</button><button class="btn" id="confResolve" ${conflicts.length>40?'disabled':''}>Ausgewählte Daten übernehmen</button></div>`);
+ openModal(`<h2>Unterschiedliche Daten gefunden</h2><p>Welche Daten möchtest du übernehmen? Die lokale Version stammt von diesem Gerät, die Cloudversion aus OneDrive. <b>Vergleiche die angezeigten Werte.</b> Erst nach Bestätigung werden Änderungen synchronisiert.</p>${rows}<div class="modal-actions"><button type="button" class="btn secondary" id="confAllLocal">Überall lokal</button><button type="button" class="btn secondary" id="confAllCloud">Überall OneDrive</button></div><div class="modal-actions"><button class="btn secondary" id="confBackup">Backup exportieren</button><button class="btn secondary" id="confClose">Abbrechen</button><button class="btn" id="confResolve" >Ausgewählte Daten übernehmen</button></div>`);
  const updateCards=()=>document.querySelectorAll('.sync-choice-card').forEach(card=>{const selected=!!card.querySelector('input:checked');card.style.borderColor=selected?'#2563eb':'#cbd5e1';card.style.background=selected?'rgba(37,99,235,.09)':'transparent'});
  document.querySelectorAll('input[data-resolve]').forEach(r=>r.addEventListener('change',updateCards));updateCards();
  const chooseAll=kind=>{document.querySelectorAll(`input[data-resolve][value="${kind}"]`).forEach(r=>{r.checked=true});updateCards()};
