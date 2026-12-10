@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION='8.0.14';
+const APP_VERSION='8.0.15';
 const DATA_SCHEMA_VERSION=4;
 const DB_NAME='htl-praxis-db';
 const DB_STORE='app';
@@ -506,18 +506,15 @@ function syncErrorGerman(error){
  return 'OneDrive-Abgleich fehlgeschlagen: '+raw;
 }
 async function graphOnce813(token,url,opts={}){
- let r;
- try{r=await fetch('https://graph.microsoft.com/v1.0'+url,{...opts,headers:{Authorization:`Bearer ${token}`,...(opts.headers||{})}})}
- catch(e){const err=new Error(syncErrorGerman(e));err.cause=e;throw err}
- if(!r.ok){let detail='';try{const body=await r.text();const parsed=JSON.parse(body);detail=parsed?.error?.code||''}catch(_){}const err=new Error(syncErrorGerman({status:r.status,message:detail||'HTTP '+r.status}));err.status=r.status;throw err}
- const ct=r.headers.get('content-type')||'';if(r.status===204)return null;if(ct.includes('json'))return r.json();return r.text()
+ const method=opts.method||'GET'; const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),45000);let r;
+ try{r=await fetch(url.startsWith('https://graph.microsoft.com/v1.0/')?url:'https://graph.microsoft.com/v1.0'+url,{...opts,signal:ctl.signal,headers:{Authorization:`Bearer ${token}`,...(opts.headers||{})}});
+ if(!r.ok){let detail='';try{detail=JSON.parse(await r.text())?.error?.code||''}catch(_){}const e=Error(`${method} ${url.split('?')[0]}: HTTP ${r.status} ${detail}`);e.status=r.status;e.retryAfter=Number(r.headers.get('Retry-After'))||0;throw e}
+ if(r.status===204)return null;return (r.headers.get('content-type')||'').includes('json')?await r.json():await r.text();
+ }catch(e){if(e.status)throw e;const err=Error(`${method} ${url.split('?')[0]}: ${e.name}: ${e.message}`);err.cause=e;throw err}finally{clearTimeout(timer)}
 }
 async function graph(token,url,opts={}){
- const read=!opts.method||opts.method==='GET'; const start=Date.now();
- for(let attempt=0;;attempt++){
-  try{const result=await graphOnce813(token,url,opts);console.info('OneDrive',read?'Lesen':'Schreiben',Date.now()-start+' ms');return result}
-  catch(e){if(!read||attempt>=2||!(e.cause||[429,500,502,503,504].includes(e.status)))throw e;await new Promise(r=>setTimeout(r,1500*Math.pow(2,attempt)));}
- }
+ const method=opts.method||'GET';const retry=method==='GET'||(method==='PUT'&&opts.headers?.['If-None-Match']==='*');
+ for(let attempt=0;;attempt++){try{return await graphOnce813(token,url,opts)}catch(e){if(!retry||attempt>=3||!(e.cause||[408,429,500,502,503,504].includes(e.status)))throw e;await new Promise(r=>setTimeout(r,Math.max(e.retryAfter*1000||0,1500*2**attempt)))}}
 }
 async function appRoot(token){try{return await graph(token,'/me/drive/special/approot')}catch(e){throw new Error('OneDrive-Appordner konnte nicht geöffnet werden: '+syncErrorGerman(e))}}
 const SYNC814_FILE='htl-praxis-v814.json';
@@ -526,9 +523,10 @@ let sync814Mode='';
 async function remoteMeta(token,rootId){try{return await graph(token,`/me/drive/items/${rootId}:/${SYNC814_FILE}`)}catch(e){if(e.status===404)return null;throw e}}
 async function ensureChildFolder(token,parentId,name){try{return await graph(token,`/me/drive/items/${parentId}:/${encodeURIComponent(name)}`)}catch(e){if(e.status!==404)throw e;try{return await graph(token,`/me/drive/items/${parentId}/children`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,folder:{},'@microsoft.graph.conflictBehavior':'fail'})})}catch(e){if(e.status!==409)throw e;return graph(token,`/me/drive/items/${parentId}:/${encodeURIComponent(name)}`)}}}
 async function hash814(value){const bytes=new TextEncoder().encode(value);return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')}
-async function read814(token,parent,name){const path=`/me/drive/items/${parent}:/${encodeURIComponent(name)}`;let last;for(let i=0;i<3;i++){try{const meta=await graph(token,path);const url=meta['@microsoft.graph.downloadUrl'];if(!url)throw Error('Downloadadresse fehlt');const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('Download HTTP '+r.status);const bytes=await r.arrayBuffer();if(typeof meta.size==='number'&&bytes.byteLength!==meta.size)throw Error('Unvollständiger Download: '+bytes.byteLength+' / '+meta.size+' Bytes');return new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch(e){last=e;if(i<2)await new Promise(r=>setTimeout(r,1000*(i+1)))}}throw last}
+async function read814(token,parent,name,known){let last;for(let i=0;i<3;i++){const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),60000);try{const meta=i===0&&known?.['@microsoft.graph.downloadUrl']?known:await graph(token,`/me/drive/items/${parent}:/${encodeURIComponent(name)}`);const url=meta['@microsoft.graph.downloadUrl'];if(!url)throw Error('Downloadadresse fehlt');const r=await fetch(url,{cache:'no-store',signal:ctl.signal});if(!r.ok)throw Error('Download HTTP '+r.status);const bytes=await r.arrayBuffer();if(typeof meta.size==='number'&&bytes.byteLength!==meta.size)throw Error('Unvollständiger Download: '+bytes.byteLength+' / '+meta.size+' Bytes');return new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch(e){last=e;if(i<2)await new Promise(r=>setTimeout(r,1000*(i+1)))}finally{clearTimeout(timer)}}throw Error('Download '+name+': '+last.message)}
+async function list815(token,folder){const out=new Map();let next=`/me/drive/items/${folder}/children?$top=200`;while(next){const page=await graph(token,next);for(const item of page.value||[])out.set(item.name,item);next=page['@odata.nextLink'];if(next&&!next.startsWith('https://graph.microsoft.com/v1.0/'))throw Error('Ungültiger OneDrive-Folgelink')}return out}
 async function put814(token,parent,name,text,headers={}){return graph(token,`/me/drive/items/${parent}:/${encodeURIComponent(name)}:/content`,{method:'PUT',headers:{'Content-Type':'application/octet-stream',...headers},body:new TextEncoder().encode(text)})}
-async function pack814(token,root,obj){const folder=await ensureChildFolder(token,root,'V814-Objekte');const pending=new Map();async function walk(v){if(typeof v==='string'&&(/^data:[^,]+,/i.test(v)||v.length>262144)){const hash=await hash814(v);pending.set(hash,v);return {$htl814:hash}}if(Array.isArray(v)){const a=[];for(const x of v)a.push(await walk(x));return a}if(v&&typeof v==='object'){const o={};for(const k of Object.keys(v))o[k]=await walk(v[k]);return o}return v}const sections={};for(const k of Object.keys(obj)){const text=JSON.stringify(await walk(obj[k]));const hash=await hash814(text);pending.set(hash,text);sections[k]=hash}let n=0;for(const [hash,text] of pending){syncProgress(75,`Dateien prüfen / übertragen: ${++n} / ${pending.size}`);const name=hash+'.txt';const key=folder.id+':'+hash;if(sync814Cache.get(key)===text)continue;let existing;try{existing=await graph(token,`/me/drive/items/${folder.id}:/${name}`)}catch(e){if(e.status!==404)throw e}if(!existing){try{await put814(token,folder.id,name,text,{'If-None-Match':'*'})}catch(e){if(![409,412].includes(e.status))throw e}}const verified=await read814(token,folder.id,name);if(await hash814(verified)!==hash)throw Error('Dateiprüfung fehlgeschlagen: '+name);sync814Cache.set(key,text)}return {format:814,sections,counts:counts814(obj),createdAt:new Date().toISOString()}}
+async function pack814(token,root,obj){const folder=await ensureChildFolder(token,root,'V814-Objekte');const pending=new Map();async function walk(v){if(typeof v==='string'&&(/^data:[^,]+,/i.test(v)||v.length>262144)){const hash=await hash814(v);pending.set(hash,v);return {$htl814:hash}}if(Array.isArray(v)){const a=[];for(const x of v)a.push(await walk(x));return a}if(v&&typeof v==='object'){const o={};for(const k of Object.keys(v))o[k]=await walk(v[k]);return o}return v}const sections={};for(const k of Object.keys(obj)){const text=JSON.stringify(await walk(obj[k]));const hash=await hash814(text);pending.set(hash,text);sections[k]=hash}syncProgress(45,'Vorhandene OneDrive-Objekte erfassen');const existing=await list815(token,folder.id);let n=0;for(const [hash,text] of pending){const name=hash+'.txt';const key=folder.id+':'+hash;try{if(!sync814Cache.has(key)||!existing.has(name)){let item=existing.get(name);if(!item){try{item=await put814(token,folder.id,name,text,{'If-None-Match':'*'})}catch(e){if(![409,412].includes(e.status))throw e}}const verified=await read814(token,folder.id,name,item);if(await hash814(verified)!==hash)throw Error('Prüfsumme falsch');sync814Cache.set(key,text)}}catch(e){throw Error(`Objekt ${n+1}/${pending.size} (${name}): ${e.message}`)}n++;syncProgress(45+Math.round(43*n/pending.size),`Dateien bestätigt: ${n} / ${pending.size}`);if(n%10===0)await new Promise(r=>setTimeout(r,200))}return {format:814,sections,counts:counts814(obj),createdAt:new Date().toISOString()}}
 function counts814(o){return {Klassen:o.classes?.length||0,Schüler:o.students?.length||0,Einheiten:o.units?.length||0,Einträge:Object.keys(o.records||{}).length}}
 async function uploadJson(token,parentId,name,obj,extraHeaders={}){const manifest=await pack814(token,parentId,obj);return put814(token,parentId,SYNC814_FILE,JSON.stringify(manifest),extraHeaders)}
 async function downloadState(token,rootId){const manifest=JSON.parse(await read814(token,rootId,SYNC814_FILE));if(manifest.format!==814||!manifest.sections)throw Error('Ungültiges V814-Verzeichnis');const folder=await ensureChildFolder(token,rootId,'V814-Objekte');async function get(hash){if(!/^[a-f0-9]{64}$/.test(hash))throw Error('Ungültige Dateireferenz');const key=folder.id+':'+hash;if(sync814Cache.has(key))return sync814Cache.get(key);const text=await read814(token,folder.id,hash+'.txt');if(await hash814(text)!==hash)throw Error('Prüfsumme falsch: '+hash);sync814Cache.set(key,text);return text}async function walk(v){if(v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===1&&v.$htl814)return get(v.$htl814);if(Array.isArray(v)){const a=[];for(const x of v)a.push(await walk(x));return a}if(v&&typeof v==='object'){const o={};for(const k of Object.keys(v))o[k]=await walk(v[k]);return o}return v}const out={};let n=0;for(const [k,h] of Object.entries(manifest.sections)){syncProgress(42,`Daten laden: ${++n} / ${Object.keys(manifest.sections).length}`);out[k]=await walk(JSON.parse(await get(h)))}if(!dataEqual(counts814(out),manifest.counts))throw Error('Datenbestandsprüfung fehlgeschlagen');return out}
@@ -594,7 +592,7 @@ async function commitSync(remote,meta){const localPrefs={clientId:state.settings
  const base=syncData(remote);await idbSet(SYNC_BASE_KEY,base);
  state.sync={...(state.sync||{}),format814:814,remoteETag:meta?.eTag||'',remoteModifiedAt:meta?.lastModifiedDateTime||'',lastSyncedAt:new Date().toISOString(),lastError:'',dirtySince:dataEqual(syncData(state),base)?'':(state.sync?.dirtySince||new Date().toISOString()),conflicts:[]};
  state.settings={...state.settings,...localPrefs};await idbSet('state',state);updateHeaderStatus();}
-function syncError(e,silent){state.sync=state.sync||{};state.sync.lastError=syncErrorGerman(e);state.sync.lastFailedAt=new Date().toISOString();idbSet('state',state).catch(console.warn);updateHeaderStatus();refreshSyncDialogStatus();if(!silent)alert(state.sync.lastError)}
+function syncError(e,silent){state.sync=state.sync||{};state.sync.lastError=syncErrorGerman(e)+" | Technisch: "+String(e?.message||e);state.sync.lastFailedAt=new Date().toISOString();idbSet('state',state).catch(console.warn);updateHeaderStatus();refreshSyncDialogStatus();if(!silent)alert(state.sync.lastError)}
 async function syncNow({silent=false,downloadOnly=false,resolutions={}}={}){
  if(syncBusy){if(!silent)alert('Ein OneDrive-Abgleich läuft bereits. Bitte dessen Abschluss abwarten.');return false;}
  syncBusy=true;syncAttempt++;syncLive={phase:'running',message:'Abgleich gestartet',verified:false,startedAt:Date.now()};
@@ -613,7 +611,7 @@ async function syncNow({silent=false,downloadOnly=false,resolutions={}}={}){
    if(!state.students.length)throw Error('Veröffentlichung ohne Schüler gesperrt.');
    if(downloadOnly){syncProgress(25,'Kein Cloud-Datenstand vorhanden','error');if(!silent)alert('Noch kein Datenbestand in OneDrive.');return false}
    await saveSyncSafetySnapshot('Vor erstem OneDrive-Abgleich');
-   const payload=cloneData(state);payload.sync={};stripDevicePrefs(payload.settings);
+   const payload=cloneData(state);payload.sync={};stripDevicePrefs(payload.settings);syncProgress(30,'Lokale Daten aufteilen und Prüfsummen berechnen');
    const saved=await uploadJson(token,root.id,'htl-praxis-data.json',payload,{'If-None-Match':'*'});
    if(before!==dataFingerprint(state))throw Error('Waehrend des Abgleichs wurden weitere lokale Aenderungen vorgenommen. Bitte erneut synchronisieren.');
    const initialMeta=await remoteMeta(token,root.id);
@@ -679,7 +677,7 @@ async function syncNow({silent=false,downloadOnly=false,resolutions={}}={}){
   if(!dataEqual(syncData(confirmed),syncData(payload)))throw Error('Die Datenprüfung nach dem Upload ist fehlgeschlagen. Kein erfolgreicher Abgleich bestätigt.');
   if(before!==dataFingerprint(state))throw Error('Lokale Aenderung waehrend des Uploads. Cloud ist gespeichert; bitte erneut abgleichen, um die neue Aenderung zu uebernehmen.');
   applySyncData(merged);await commitSync(payload,saved);renderAfterSync();syncProgress(100,'Daten in OneDrive überprüft – Abgleich erfolgreich','success');if(!silent){closeModal();alert('Aenderungen beider Geraete erfolgreich zusammengefuehrt.')}return true;
- }catch(e){syncError(e,silent);syncProgress(0,state.sync.lastError,'error');return false}
+ }catch(e){syncError(e,silent);syncProgress(syncLive.percent||0,state.sync.lastError,'error');return false}
  finally{syncBusy=false;sync814Mode='';refreshSyncDialogStatus();if(state.sync?.dirtySince||state.sync?.lastError)scheduleAutoSync()}
 
 }
