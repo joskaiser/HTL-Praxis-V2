@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION='8.0.17';
+const APP_VERSION='8.0.18';
 const DATA_SCHEMA_VERSION=4;
 const DB_NAME='htl-praxis-db';
 const DB_STORE='app';
@@ -86,10 +86,12 @@ function migrate(old){
  }
  old.version=DATA_SCHEMA_VERSION;return old;
 }
-function openDb(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains(DB_STORE))db.createObjectStore(DB_STORE)};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
-async function idbGet(key){const db=await openDb();return new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,'readonly'),r=tx.objectStore(DB_STORE).get(key);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
-async function idbSet(key,val){const db=await openDb();return new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,'readwrite');tx.objectStore(DB_STORE).put(val,key);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error)})}
-async function loadState(){try{const idb=await idbGet('state');if(idb)return migrate(idb);const raw=localStorage.getItem(STORAGE_KEY)||localStorage.getItem(OLD_STORAGE_KEY);if(raw){const st=migrate(JSON.parse(raw));await idbSet('state',st);return st}return makeInitialState()}catch(e){console.warn('State load failed',e);return makeInitialState()}}
+function openDb(){return new Promise((resolve,reject)=>{let finished=false;const r=indexedDB.open(DB_NAME,1);const fail=e=>{if(finished)return;finished=true;clearTimeout(timer);reject(e||Error('Lokaler Speicher nicht verfügbar'))};const timer=setTimeout(()=>fail(Error('Zeitlimit beim Öffnen des lokalen Speichers')),30000);r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains(DB_STORE))db.createObjectStore(DB_STORE)};r.onsuccess=()=>{const db=r.result;if(finished){db.close();return}finished=true;clearTimeout(timer);db.onversionchange=()=>db.close();resolve(db)};r.onerror=()=>fail(r.error);r.onblocked=()=>fail(Error('Lokaler Speicher blockiert'))})}
+async function idbTransaction818(mode,work){const db=await openDb();return new Promise((resolve,reject)=>{let tx,result,timer,finished=false;const finish=(error)=>{if(finished)return;finished=true;clearTimeout(timer);db.close();if(error)reject(error);else resolve(result)};try{tx=db.transaction(DB_STORE,mode);tx.oncomplete=()=>finish();tx.onabort=()=>finish(tx.error||Error('Lokale Transaktion abgebrochen'));tx.onerror=()=>{ /* default IndexedDB error handling aborts the transaction */ };timer=setTimeout(()=>{if(finished)return;try{tx.abort()}catch(_){}finish(Error('Zeitlimit beim Zugriff auf den Gerätespeicher'))},60000);work(tx.objectStore(DB_STORE),v=>{result=v})}catch(e){try{tx?.abort()}catch(_){}finish(e)}})}
+async function idbGet(key){return idbTransaction818('readonly',(store,done)=>{const r=store.get(key);r.onsuccess=()=>done(r.result)})}
+async function idbWrite818(entries,remove=[]){return idbTransaction818('readwrite',store=>{for(const key of remove)store.delete(key);for(const [key,val] of entries)store.put(val,key)})}
+async function idbSet(key,val){return idbWrite818([[key,val]])}
+async function loadState(){try{const idb=await idbGet('state');if(idb)return migrate(idb);const raw=localStorage.getItem(STORAGE_KEY)||localStorage.getItem(OLD_STORAGE_KEY);if(raw){const st=migrate(JSON.parse(raw));await idbSet('state',st);return st}return makeInitialState()}catch(e){console.warn('State load failed',e);throw Error('Lokaler Datenbestand kann nicht gelesen werden: '+e.message)}}
 let state=null,route={type:'dashboard'},activePhotoTarget=null,activeCurriculumClassId=null,saveTimer=null,autoSyncTimer=null;
 function editingInProgress(){const el=document.activeElement;return !!(el&&el.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]')&& (view.contains(el)||modal.contains(el)));}
 function renderAfterSync(){if(editingInProgress()){document.activeElement.addEventListener('blur',()=>{if(!modal.open)render()},{once:true});return;}render();}
@@ -505,43 +507,79 @@ function syncErrorGerman(error){
  if(/^Netzwerkfehler:|^Die Microsoft-Anmeldung|^OneDrive verweigert|^OneDrive wurde|^Microsoft OneDrive ist|^Zeitüberschreitung|^OneDrive-Abgleich fehlgeschlagen:/i.test(raw))return raw;
  return 'OneDrive-Abgleich fehlgeschlagen: '+raw;
 }
+function deadline818(work,ms,label,onTimeout=()=>{}){let timer;return Promise.race([Promise.resolve().then(work),new Promise((_,reject)=>{timer=setTimeout(()=>{onTimeout();reject(Error(label+' – Zeitlimit '+Math.round(ms/1000)+' s'))},ms)})]).finally(()=>clearTimeout(timer))}
 async function graphOnce813(token,url,opts={}){
- const method=opts.method||'GET'; const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),45000);let r;
- try{r=await fetch(url.startsWith('https://graph.microsoft.com/v1.0/')?url:'https://graph.microsoft.com/v1.0'+url,{...opts,signal:ctl.signal,headers:{Authorization:`Bearer ${token}`,...(opts.headers||{})}});
- if(!r.ok){let detail='';try{detail=JSON.parse(await r.text())?.error?.code||''}catch(_){}const e=Error(`${method} ${url.split('?')[0]}: HTTP ${r.status} ${detail}`);e.status=r.status;e.retryAfter=Number(r.headers.get('Retry-After'))||0;throw e}
- if(r.status===204)return null;return (r.headers.get('content-type')||'').includes('json')?await r.json():await r.text();
- }catch(e){if(e.status)throw e;const err=Error(`${method} ${url.split('?')[0]}: ${e.name}: ${e.message}`);err.cause=e;throw err}finally{clearTimeout(timer)}
+ const method=opts.method||'GET',ctl=new AbortController();
+ try{return await deadline818(async()=>{const r=await fetch(url.startsWith('https://graph.microsoft.com/v1.0/')?url:'https://graph.microsoft.com/v1.0'+url,{...opts,cache:'no-store',signal:ctl.signal,headers:{Authorization:`Bearer ${token}`,...(opts.headers||{})}});
+ if(!r.ok){let detail='';try{detail=JSON.parse(await r.text())?.error?.code||''}catch(_){}const e=Error(`${method} ${url.split('?')[0]}: HTTP ${r.status} ${detail}`);e.status=r.status;const retry=r.headers.get('Retry-After');e.retryAfter=retry?(Number(retry)||Math.max(0,(Date.parse(retry)-Date.now())/1000)||0):0;throw e}
+ if(r.status===204)return null;return (r.headers.get('content-type')||'').includes('json')?await r.json():await r.text();},45000,'Microsoft Graph',()=>ctl.abort());
+ }catch(e){if(e.status)throw e;const err=Error(`${method} ${url.split('?')[0]}: ${e.name}: ${e.message}`);err.cause=e;throw err}
 }
 async function graph(token,url,opts={}){
  const method=opts.method||'GET';const retry=method==='GET'||(method==='PUT'&&opts.headers?.['If-None-Match']==='*');
- for(let attempt=0;;attempt++){try{return await graphOnce813(token,url,opts)}catch(e){if(!retry||attempt>=3||!(e.cause||[408,429,500,502,503,504].includes(e.status)))throw e;await new Promise(r=>setTimeout(r,Math.max(e.retryAfter*1000||0,1500*2**attempt)))}}
+ for(let attempt=0;;attempt++){try{return await graphOnce813(token,url,opts)}catch(e){if(!retry||attempt>=3||!(e.cause||[408,429,500,502,503,504].includes(e.status)))throw e;await new Promise(r=>setTimeout(r,Math.min(60000,Math.max(e.retryAfter*1000||0,1500*2**attempt))))}}
 }
 async function appRoot(token){try{return await graph(token,'/me/drive/special/approot')}catch(e){throw new Error('OneDrive-Appordner konnte nicht geöffnet werden: '+syncErrorGerman(e))}}
 const SYNC814_FILE='htl-praxis-v814.json';
-const sync814Cache=new Map();
-function cache817(key,text){if(text.length>1000000)return;sync814Cache.set(key,text);while(sync814Cache.size>12)sync814Cache.delete(sync814Cache.keys().next().value);}
+const SYNC_RUN818='htl-sync-run-v818';
+let syncCache818=null,syncWake818=null,syncUpdateWaiting818=false,syncRestoreMode818=false;
+function runMarker818(){try{return JSON.parse(localStorage.getItem(SYNC_RUN818)||'null')}catch(_){return null}}
+let markerAt818=0;
+function writeMarker818(phase,percent,message){if(phase==='running'&&Date.now()-markerAt818<500&&percent>5)return;markerAt818=Date.now();try{localStorage.setItem(SYNC_RUN818,JSON.stringify({phase,percent,at:Date.now(),mode:syncRestoreMode818?'restore':'normal',step:message.slice(0,200)}))}catch(_){}}
+function clearMarker818(){try{localStorage.removeItem(SYNC_RUN818)}catch(_){}}
+async function wake818(){if(!syncBusy||document.hidden||!navigator.wakeLock?.request||syncWake818)return;try{const lock=await navigator.wakeLock.request('screen');if(!syncBusy||document.hidden){await lock.release();return}syncWake818=lock;lock.addEventListener('release',()=>{if(syncWake818===lock)syncWake818=null})}catch(_){}}
+function releaseWake818(){const lock=syncWake818;syncWake818=null;if(lock)lock.release().catch(()=>{})}
+// Content-addressed staging: local IndexedDB, account/folder isolation, verified SHA256, bounded size.
+// This is not a second active database: no partial result can replace state or the common base.
+const CACHE818_LIMIT=128*1024*1024,CACHE818_ENTRIES=2500;
+async function cacheScope818(folder){const acc=msalApp&&selectedMicrosoftAccount(msalApp);const prefix='sync-stage818:'+encodeURIComponent(acc?.homeAccountId||acc?.localAccountId||'account')+':'+folder+':';if(syncCache818?.prefix===prefix)return syncCache818;let index={};try{index=await idbGet(prefix+'index')||{}}catch(_){}return syncCache818={prefix,index,warning:false};}
+async function cacheRead818(cache,hash){if(!Object.hasOwn(cache.index,hash))return null;try{const text=await idbGet(cache.prefix+hash);if(typeof text==='string'&&await hash814(text)===hash)return text;delete cache.index[hash];await idbWrite818([[cache.prefix+'index',cache.index]],[cache.prefix+hash]);}catch(_){cache.warning=true}return null}
+async function cacheWrite818(cache,hash,text){if(cache.warning)return;const size=text.length*2;if(size>CACHE818_LIMIT){cache.warning=true;return}const index={...cache.index,[hash]:{size,at:Date.now()}};const remove=[];let total=Object.values(index).reduce((n,x)=>n+x.size,0),count=Object.keys(index).length;for(const [old,item] of Object.entries(index).sort((a,b)=>a[1].at-b[1].at)){if(total<=CACHE818_LIMIT&&count<=CACHE818_ENTRIES)break;if(old===hash)continue;total-=item.size;count--;delete index[old];remove.push(cache.prefix+old)}try{await idbWrite818([[cache.prefix+hash,text],[cache.prefix+'index',index]],remove);cache.index=index}catch(_){cache.warning=true}}
+function cacheHint818(cache){return cache.warning?' · Zwischenspeicher eingeschränkt (Gerätespeicher prüfen)':''}
 let sync814Mode='';
 async function remoteMeta(token,rootId){try{return await graph(token,`/me/drive/items/${rootId}:/${SYNC814_FILE}`)}catch(e){if(e.status===404)return null;throw e}}
 async function ensureChildFolder(token,parentId,name){try{return await graph(token,`/me/drive/items/${parentId}:/${encodeURIComponent(name)}`)}catch(e){if(e.status!==404)throw e;try{return await graph(token,`/me/drive/items/${parentId}/children`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,folder:{},'@microsoft.graph.conflictBehavior':'fail'})})}catch(e){if(e.status!==409)throw e;return graph(token,`/me/drive/items/${parentId}:/${encodeURIComponent(name)}`)}}}
 async function hash814(value){const bytes=new TextEncoder().encode(value);return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')}
-async function read814(token,parent,name,known){let last;for(let i=0;i<3;i++){const ctl=new AbortController();let timer;try{const meta=i===0&&known?.['@microsoft.graph.downloadUrl']?known:await graph(token,`/me/drive/items/${parent}:/${encodeURIComponent(name)}`);const url=meta['@microsoft.graph.downloadUrl'];if(!url)throw Error('Downloadadresse fehlt');const task=(async()=>{const r=await fetch(url,{cache:'no-store',signal:ctl.signal});if(!r.ok)throw Error('Download HTTP '+r.status);const bytes=await r.arrayBuffer();if(typeof meta.size==='number'&&bytes.byteLength!==meta.size)throw Error('Unvollständiger Download: '+bytes.byteLength+' / '+meta.size+' Bytes');return new TextDecoder('utf-8',{fatal:true}).decode(bytes)})();return await Promise.race([task,new Promise((_,reject)=>{timer=setTimeout(()=>{ctl.abort();reject(Error('Zeitlimit 60 s'));},60000)})])}catch(e){last=e;if(i<2)await new Promise(r=>setTimeout(r,1000*(i+1)))}finally{clearTimeout(timer)}}throw Error('Download '+name+': '+last.message)}
+async function read814(token,parent,name,known,notify=()=>{}){
+ let last;for(let i=0;i<3;i++){const ctl=new AbortController();const onStatus=msg=>{if(!ctl.signal.aborted)notify(msg)};try{
+  if(!navigator.onLine)throw Error('Keine Internetverbindung');onStatus('Verbindungsaufbau · Versuch '+(i+1)+'/3');
+  const meta=i===0&&known?.['@microsoft.graph.downloadUrl']?known:await graph(token,`/me/drive/items/${parent}:/${encodeURIComponent(name)}`);const url=meta['@microsoft.graph.downloadUrl'];if(!url)throw Error('Downloadadresse fehlt');
+  const result=await deadline818(async()=>{const r=await deadline818(()=>fetch(url,{cache:'no-store',signal:ctl.signal}),45000,'Download-Verbindung',()=>ctl.abort());if(!r.ok){const e=Error('Download HTTP '+r.status);e.status=r.status;throw e}
+   let received=0;const chunks=[];const decoder=new TextDecoder('utf-8',{fatal:true});let lastUpdate=0;
+   if(r.body?.getReader){const reader=r.body.getReader();try{while(true){const {done,value}=await deadline818(()=>reader.read(),45000,'Keine Daten empfangen',()=>ctl.abort());if(done)break;received+=value.byteLength;chunks.push(decoder.decode(value,{stream:true}));if(Date.now()-lastUpdate>500){lastUpdate=Date.now();onStatus(Math.round(received/1024)+' / '+(Number.isFinite(meta.size)?Math.round(meta.size/1024):'?')+' KB · Versuch '+(i+1)+'/3')}}chunks.push(decoder.decode())}finally{try{reader.releaseLock()}catch(_){}}}
+   else{const bytes=await deadline818(()=>r.arrayBuffer(),45000,'Keine Daten empfangen',()=>ctl.abort());received=bytes.byteLength;chunks.push(decoder.decode(bytes))}
+   if(typeof meta.size==='number'&&received!==meta.size)throw Error('Unvollständiger Download: '+received+' / '+meta.size+' Bytes');return chunks.join('');},240000,'Gesamtdauer der Datei',()=>ctl.abort());return result;
+ }catch(e){last=e;ctl.abort();if(i<2&&navigator.onLine){notify('Wiederholung '+(i+2)+'/3 nach '+(e.status?'HTTP '+e.status:'Übertragungsfehler'));await new Promise(r=>setTimeout(r,1000*(i+1)))}else break}}
+ const e=Error('Download '+name+': '+(last?.message||'Unbekannter Fehler'));e.status=last?.status;throw e;
+}
 async function list815(token,folder){const out=new Map();let next=`/me/drive/items/${folder}/children?$top=200`;while(next){const page=await graph(token,next);for(const item of page.value||[])out.set(item.name,item);next=page['@odata.nextLink'];if(next&&!next.startsWith('https://graph.microsoft.com/v1.0/'))throw Error('Ungültiger OneDrive-Folgelink')}return out}
 async function put814(token,parent,name,text,headers={}){return graph(token,`/me/drive/items/${parent}:/${encodeURIComponent(name)}:/content`,{method:'PUT',headers:{'Content-Type':'application/octet-stream',...headers},body:new TextEncoder().encode(text)})}
-async function pack814(token,root,obj){const folder=await ensureChildFolder(token,root,'V814-Objekte');const pending=new Map();async function walk(v){if(typeof v==='string'&&(/^data:[^,]+,/i.test(v)||v.length>262144)){const hash=await hash814(v);pending.set(hash,v);return {$htl814:hash}}if(Array.isArray(v)){const a=[];for(const x of v)a.push(await walk(x));return a}if(v&&typeof v==='object'){const o={};for(const k of Object.keys(v))o[k]=await walk(v[k]);return o}return v}const sections={};for(const k of Object.keys(obj)){const text=JSON.stringify(await walk(obj[k]));const hash=await hash814(text);pending.set(hash,text);sections[k]=hash}syncProgress(45,'Vorhandene OneDrive-Objekte erfassen');const existing=await list815(token,folder.id);let n=0;for(const [hash,text] of pending){const name=hash+'.txt';const key=folder.id+':'+hash;try{if(!sync814Cache.has(key)||!existing.has(name)){let item=existing.get(name);if(!item){try{item=await put814(token,folder.id,name,text,{'If-None-Match':'*'})}catch(e){if(![409,412].includes(e.status))throw e}}const verified=await read814(token,folder.id,name,item);if(await hash814(verified)!==hash)throw Error('Prüfsumme falsch');cache817(key,text)}}catch(e){throw Error(`Objekt ${n+1}/${pending.size} (${name}): ${e.message}`)}n++;syncProgress(45+Math.round(43*n/pending.size),`Dateien bestätigt: ${n} / ${pending.size}`);if(n%10===0)await new Promise(r=>setTimeout(r,200))}return {format:814,sections,counts:counts814(obj),createdAt:new Date().toISOString()}}
+async function pack814(token,root,obj){const folder=await ensureChildFolder(token,root,'V814-Objekte'),cache=await cacheScope818(folder.id);const pending=new Map();async function walk(v){if(typeof v==='string'&&(/^data:[^,]+,/i.test(v)||v.length>262144)){const hash=await hash814(v);pending.set(hash,v);return {$htl814:hash}}if(Array.isArray(v)){const a=[];for(const x of v)a.push(await walk(x));return a}if(v&&typeof v==='object'){const o={};for(const k of Object.keys(v))o[k]=await walk(v[k]);return o}return v}const sections={};for(const k of Object.keys(obj)){const text=JSON.stringify(await walk(obj[k]));const hash=await hash814(text);pending.set(hash,text);sections[k]=hash}syncProgress(45,'Vorhandene OneDrive-Objekte erfassen');const existing=await list815(token,folder.id);let n=0;for(const [hash,text] of pending){const name=hash+'.txt';const label=`Datei ${n+1}/${pending.size} sichern`;try{let item=existing.get(name);if(!item){try{item=await put814(token,folder.id,name,text,{'If-None-Match':'*'})}catch(e){if(![409,412].includes(e.status))throw e}const verified=await read814(token,folder.id,name,item,msg=>syncProgress(45+Math.round(43*n/pending.size),label+' · '+msg));if(await hash814(verified)!==hash)throw Error('Prüfsumme falsch');await cacheWrite818(cache,hash,verified)}else if(await cacheRead818(cache,hash)===null){const verified=await read814(token,folder.id,name,item,msg=>syncProgress(45+Math.round(43*n/pending.size),label+' · '+msg));if(await hash814(verified)!==hash)throw Error('Prüfsumme falsch');await cacheWrite818(cache,hash,verified)}}catch(e){throw Error(`Objekt ${n+1}/${pending.size} (${name}): ${e.message}`)}n++;syncProgress(45+Math.round(43*n/pending.size),`Dateien bestätigt: ${n} / ${pending.size}`+cacheHint818(cache));if(n%10===0)await new Promise(r=>setTimeout(r,0))}return {format:814,sections,counts:counts814(obj),createdAt:new Date().toISOString()}}
 function counts814(o){return {Klassen:o.classes?.length||0,Schüler:o.students?.length||0,Einheiten:o.units?.length||0,Einträge:Object.keys(o.records||{}).length}}
 async function uploadJson(token,parentId,name,obj,extraHeaders={}){const manifest=await pack814(token,parentId,obj);return put814(token,parentId,SYNC814_FILE,JSON.stringify(manifest),extraHeaders)}
-async function downloadState(token,rootId){const manifest=JSON.parse(await read814(token,rootId,SYNC814_FILE));if(manifest.format!==814||!manifest.sections)throw Error('Ungültiges V814-Verzeichnis');const folder=await ensureChildFolder(token,rootId,'V814-Objekte');async function get(hash){if(!/^[a-f0-9]{64}$/.test(hash))throw Error('Ungültige Dateireferenz');const key=folder.id+':'+hash;if(sync814Cache.has(key))return sync814Cache.get(key);const label=syncLive.message.split(' | ')[0];syncProgress(42,label+' | '+hash.slice(0,12)+'.txt');const text=await read814(token,folder.id,hash+'.txt');if(await hash814(text)!==hash)throw Error('Prüfsumme falsch: '+hash);cache817(key,text);return text}async function walk(v){if(v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===1&&v.$htl814)return get(v.$htl814);if(Array.isArray(v)){const a=[];for(const x of v)a.push(await walk(x));return a}if(v&&typeof v==='object'){const o={};for(const k of Object.keys(v))o[k]=await walk(v[k]);return o}return v}const out={};let n=0;const total=Object.keys(manifest.sections).length;for(const [k,h] of Object.entries(manifest.sections)){syncProgress(20+Math.round(22*n/total),`Daten laden: ${n+1} / ${total} · ${k}`);out[k]=await walk(JSON.parse(await get(h)));n++;await new Promise(r=>setTimeout(r,0))}if(!dataEqual(counts814(out),manifest.counts))throw Error('Datenbestandsprüfung fehlgeschlagen');return out}
+async function downloadState(token,rootId,known=null){
+ const manifest=JSON.parse(await read814(token,rootId,SYNC814_FILE,known,msg=>syncProgress(25,'OneDrive-Verzeichnis · '+msg)));if(manifest.format!==814||!manifest.sections||typeof manifest.sections!=='object'||!manifest.counts)throw Error('Ungültiges V814-Verzeichnis');
+ // Read-only on download: never create a missing source folder on an incomplete sync.
+ const folder=await graph(token,`/me/drive/items/${rootId}:/${encodeURIComponent('V814-Objekte')}`),cache=await cacheScope818(folder.id);
+ const entries=Object.entries(manifest.sections);let n=0,files=0,reused=0,section='';const total=entries.length;const out={};
+ const progress=msg=>syncProgress(25+Math.round(17*n/Math.max(1,total)),`Abschnitt ${Math.min(n+1,total)}/${total} · ${section} | ${files} Dateien geprüft (${reused} aus Zwischenspeicher)${msg?' · '+msg:''}`+cacheHint818(cache));
+ async function get(hash){if(typeof hash!=='string'||!(/^[a-f0-9]{64}$/.test(hash)))throw Error('Ungültige Dateireferenz');const cached=await cacheRead818(cache,hash);if(cached!==null){files++;reused++;progress('Datei bereits vorhanden');return cached}progress('Datei '+(files+1)+' · '+hash.slice(0,8));const text=await read814(token,folder.id,hash+'.txt',null,progress);if(await hash814(text)!==hash)throw Error('Prüfsumme falsch: '+hash);await cacheWrite818(cache,hash,text);files++;progress('Datei bestätigt');return text}
+ async function walk(v){if(v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===1&&v.$htl814)return get(v.$htl814);if(Array.isArray(v)){for(let i=0;i<v.length;i++)v[i]=await walk(v[i]);return v}if(v&&typeof v==='object'){for(const k of Object.keys(v))v[k]=await walk(v[k]);return v}return v}
+ for(const [k,h] of entries){section=syncFieldName(k);progress('Abschnitt laden');out[k]=await walk(JSON.parse(await get(h)));n++;await new Promise(r=>setTimeout(r,0))}
+ if(!dataEqual(counts814(out),manifest.counts)||!Array.isArray(out.classes)||!Array.isArray(out.students)||!Array.isArray(out.units)||!isPlain(out.records)||!out.version)throw Error('Datenbestandsprüfung fehlgeschlagen – unvollständiger Cloudbestand');return out;
+}
 async function makeRemoteBackup(token,rootId){const text=await read814(token,rootId,SYNC814_FILE);const folder=await ensureChildFolder(token,rootId,'V814-Sicherungen');await put814(token,folder.id,'Stand-'+Date.now()+'.json',text)}
 // Synchronisation v7.5.5: gemeinsamer Basisstand, 3-Wege-Abgleich, bedingtes Schreiben.
 // Geraetespezifische Zugangsdaten und Sync-Metadaten werden nie zusammengefuehrt.
 const SYNC_BASE_KEY='sync-base-v754';
 const SYNC_KEYS=['schoolYears','activeYear','classes','students','units','records','curriculum','roomPlans','roomLayouts','rooms','classRooms','groupRooms','scripts','scriptLibrary','materials','settings'];
 const isPlain=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
-const cloneData=x=>x===undefined?undefined:JSON.parse(JSON.stringify(x));
+const cloneData=x=>x===undefined?undefined:x===null||typeof x!=='object'?x:Array.isArray(x)?x.map(v=>v===undefined?null:cloneData(v)):Object.fromEntries(Object.entries(x).filter(([,v])=>v!==undefined).map(([k,v])=>[k,cloneData(v)]));
 function stripDevicePrefs(settings){if(!settings)return;delete settings.clientId;delete settings.tenantId;delete settings.autoSync;delete settings.classSections807;if(settings.dashboard807){delete settings.dashboard807.collapsed;if(!Object.keys(settings.dashboard807).length)delete settings.dashboard807;}}
 function syncData(st){const out={};for(const k of Object.keys(st||{})){if(k==='sync'||k==='version')continue;out[k]=cloneData(st[k])}stripDevicePrefs(out.settings);return out}
-function dataEqual(a,b){return JSON.stringify(a)===JSON.stringify(b)}
-function dataFingerprint(st){return JSON.stringify(syncData(st))}
+function dataEqual(a,b){if(a===b)return true;if(a===null||b===null||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;if(Array.isArray(a))return a.length===b.length&&a.every((v,i)=>dataEqual(v,b[i]));const keys=Object.keys(a).filter(k=>a[k]!==undefined),other=Object.keys(b).filter(k=>b[k]!==undefined);return keys.length===other.length&&keys.every(k=>Object.hasOwn(b,k)&&dataEqual(a[k],b[k]))}
+function dataFingerprint(st){return syncData(st)}
+function dataChanged818(before){return !dataEqual(before,syncData(state))}
 function itemArray(a){return Array.isArray(a)&&a.every(x=>isPlain(x)&&typeof x.id==='string')}
 function mergeThree(base,local,remote,path,conflicts,resolutions={}){
  // Sicherheit: Fehlende Daten sind KEINE Loeschanweisung.
@@ -565,7 +603,7 @@ function mergeThree(base,local,remote,path,conflicts,resolutions={}){
  conflicts.push({path,local:cloneData(local),remote:cloneData(remote)});
  return cloneData(local);
 }
-function applySyncData(merged){const device={clientId:state.settings?.clientId,tenantId:state.settings?.tenantId,autoSync:state.settings?.autoSync};const collapsed=cloneData(state.settings?.dashboard807?.collapsed||{}),sections=cloneData(state.settings?.classSections807||{});const oldSync=state.sync||{};state=migrate({...state,...merged,settings:{...(merged.settings||{}),...device},sync:oldSync});(state.settings.dashboard807??={}).collapsed=collapsed;state.settings.classSections807=sections;}
+function applySyncData(merged){const device={clientId:state.settings?.clientId,tenantId:state.settings?.tenantId,autoSync:state.settings?.autoSync};const collapsed=cloneData(state.settings?.dashboard807?.collapsed||{}),sections=cloneData(state.settings?.classSections807||{});const oldSync=state.sync||{};const next=migrate({...state,...merged,settings:{...(merged.settings||{}),...device},sync:oldSync});(next.settings.dashboard807??={}).collapsed=collapsed;next.settings.classSections807=sections;return next;}
 async function getSyncBase(){return await idbGet(SYNC_BASE_KEY)}
 // Lokale Sicherheitskopien vor jedem Datenwechsel. Keine Schuelerdaten in localStorage.
 async function saveSyncSafetySnapshot(reason){
@@ -574,36 +612,40 @@ async function saveSyncSafetySnapshot(reason){
  return key;
 }
 function syncProgress(percent,message,status='running'){
- syncLive={phase:status,message,verified:status==='success',startedAt:syncLive.startedAt||Date.now()};
+ const value=status==='success'?100:Math.max(syncLive.phase==='running'?(syncLive.percent||0):0,Math.max(0,Math.min(95,Number(percent)||0)));syncLive={phase:status,message,percent:value,verified:status==='success',startedAt:syncLive.startedAt||Date.now()};if(status==='running')writeMarker818('running',value,message);else if(status==='success')clearMarker818();else if(status==='error')writeMarker818('error',value,'Abgleich fehlgeschlagen');
  updateHeaderStatus();refreshSyncDialogStatus();
  let el=document.getElementById('syncProgress7531');
- if(!el){el=document.createElement('div');el.id='syncProgress7531';el.setAttribute('role','status');el.setAttribute('aria-live','polite');el.style.cssText='position:fixed;bottom:16px;right:16px;z-index:99999;background:#173047;color:white;padding:14px 18px;border-radius:12px;box-shadow:0 4px 22px #0005;width:min(360px,calc(100vw - 32px));font:14px system-ui';document.body.appendChild(el)}
- const value=status==='success'?100:Math.max(0,Math.min(95,Number(percent)||0));
- const color=status==='error'?'#e88a8a':status==='success'?'#7bd5ae':'#8dc6ff';
+ if(!el){el=document.createElement('div');el.id='syncProgress7531';el.setAttribute('role','status');el.setAttribute('aria-live','polite');el.style.cssText='position:fixed;bottom:16px;right:16px;z-index:99999;background:#173047;color:white;padding:14px 18px;border-radius:12px;box-shadow:0 4px 22px #0005;width:min(360px,calc(100vw - 32px));max-height:55vh;overflow:auto;overflow-wrap:anywhere;font:14px system-ui';document.body.appendChild(el)}
+ const color=(status==='error'||status==='interrupted')?'#e88a8a':status==='success'?'#7bd5ae':'#8dc6ff';
  el.replaceChildren();
  const heading=document.createElement('div');heading.style.marginBottom='8px';heading.textContent=message;el.appendChild(heading);
  const track=document.createElement('div');track.style.cssText='height:10px;background:#ffffff44;border-radius:8px;overflow:hidden';
  const fill=document.createElement('div');fill.style.cssText='height:100%;transition:width .2s;background:'+color+';width:'+value+'%';track.appendChild(fill);el.appendChild(track);
- clearInterval(syncProgress.clock);const footer=document.createElement('div');footer.style.cssText='font-size:12px;margin-top:5px';footer.textContent=value+' % · '+Math.round((Date.now()-syncLive.startedAt)/1000)+' s · '+(status==='success'?'Erfolgreich abgeschlossen':status==='error'?'Fehlgeschlagen':'In Bearbeitung');el.appendChild(footer);if(status==='running')syncProgress.clock=setInterval(()=>{footer.textContent=value+' % · '+Math.round((Date.now()-syncLive.startedAt)/1000)+' s · In Bearbeitung'},1000);
+ clearInterval(syncProgress.clock);const footer=document.createElement('div');footer.style.cssText='font-size:12px;margin-top:5px';footer.textContent=value+' % · '+Math.round((Date.now()-syncLive.startedAt)/1000)+' s · '+(status==='success'?'Erfolgreich abgeschlossen':status==='error'?'Fehlgeschlagen':status==='interrupted'?'Unterbrochen':'In Bearbeitung');el.appendChild(footer);if(status==='running')syncProgress.clock=setInterval(()=>{footer.textContent=value+' % · '+Math.round((Date.now()-syncLive.startedAt)/1000)+' s · In Bearbeitung'},1000);
  el.onclick=null;el.style.cursor='default';el.title='';
+ if(status==='error'||status==='interrupted'){const retry=document.createElement('button');retry.type='button';retry.textContent='Abgleich öffnen';retry.style.cssText='margin-top:8px;margin-right:8px;padding:4px 9px;cursor:pointer';retry.onclick=syncDialog;el.appendChild(retry)}
  if(status!=='running'){const close=document.createElement('button');close.type='button';close.textContent='Schließen';close.style.cssText='margin-top:8px;padding:4px 9px;cursor:pointer';close.onclick=()=>el.remove();el.appendChild(close)}
 }
 
-async function commitSync(remote,meta){const localPrefs={clientId:state.settings?.clientId,tenantId:state.settings?.tenantId,autoSync:state.settings?.autoSync};
- const base=syncData(remote);await idbSet(SYNC_BASE_KEY,base);
- state.sync={...(state.sync||{}),format814:814,remoteETag:meta?.eTag||'',remoteModifiedAt:meta?.lastModifiedDateTime||'',lastSyncedAt:new Date().toISOString(),lastError:'',dirtySince:dataEqual(syncData(state),base)?'':(state.sync?.dirtySince||new Date().toISOString()),conflicts:[]};
- state.settings={...state.settings,...localPrefs};await idbSet('state',state);updateHeaderStatus();}
-function syncError(e,silent){state.sync=state.sync||{};state.sync.lastError=syncErrorGerman(e)+" | Technisch: "+String(e?.message||e);state.sync.lastFailedAt=new Date().toISOString();idbSet('state',state).catch(console.warn);updateHeaderStatus();refreshSyncDialogStatus();if(!silent)alert(state.sync.lastError)}
+async function commitSync(remote,meta,next=state){
+ const previous=state,previousSync=cloneData(previous.sync||{}),base=syncData(remote);
+ const localPrefs={clientId:previous.settings?.clientId,tenantId:previous.settings?.tenantId,autoSync:previous.settings?.autoSync};
+ const committed={...next,sync:{...(previous.sync||{}),format814:814,remoteETag:meta?.eTag||'',remoteModifiedAt:meta?.lastModifiedDateTime||'',lastSyncedAt:new Date().toISOString(),lastError:'',dirtySince:dataEqual(syncData(next),base)?'':(previous.sync?.dirtySince||new Date().toISOString()),conflicts:[]},settings:{...next.settings,...localPrefs}};
+ const expected=syncData(committed);state=committed;
+ try{await idbWrite818([[SYNC_BASE_KEY,base],['state',committed]])}catch(e){if(!dataChanged818(expected))state=previous;else{state.sync={...previousSync,dirtySince:previousSync.dirtySince||new Date().toISOString()}}throw Error('Lokaler Speicher: Datenstand konnte nicht bestätigt werden. '+e.message)}
+ updateHeaderStatus();
+}
+function syncError(e,silent){state.sync=state.sync||{};state.sync.lastError=syncErrorGerman(e)+" | Technisch: "+String(e?.message||e);state.sync.lastFailedAt=new Date().toISOString();idbSet('state',state).catch(console.warn);updateHeaderStatus();refreshSyncDialogStatus();}
 async function syncNow({silent=false,downloadOnly=false,resolutions={}}={}){
  if(syncBusy){if(!silent)alert('Ein OneDrive-Abgleich läuft bereits. Bitte dessen Abschluss abwarten.');return false;}
- syncBusy=true;syncAttempt++;syncLive={phase:'running',message:'Abgleich gestartet',verified:false,startedAt:Date.now()};
- syncProgress(5,'Sicheren Datenabgleich vorbereiten');
- const before=dataFingerprint(state);
+ syncBusy=true;syncAttempt++;syncRestoreMode818=sync814Mode==='restore';syncCache818=null;syncLive={phase:'running',message:'Abgleich gestartet',verified:false,startedAt:Date.now(),percent:0};
  try{
+  syncProgress(5,'Sicheren Datenabgleich vorbereiten');wake818();
+  const before=dataFingerprint(state);
   syncProgress(12,'Microsoft-Anmeldung pruefen');
   clearTimeout(saveTimer);await idbSet('state',state);
-  const token=await getGraphToken(!silent);
-  if(!token){syncProgress(12,'Microsoft-Anmeldung erforderlich – kein Datenabgleich erfolgt','error');return false} // Redirect-Anmeldung laeuft
+  const token=await deadline818(()=>getGraphToken(!silent),90000,'Microsoft-Anmeldung');
+  if(!token){throw Error('Microsoft-Anmeldung erforderlich – kein Datenabgleich erfolgt')} // Redirect-Anmeldung laeuft
   syncProgress(25,'OneDrive-Datenstand pruefen');
   const root=await appRoot(token),meta=await remoteMeta(token,root.id);
   let base=state.sync?.format814===814?await getSyncBase():null;if(base)base=syncData(base);
@@ -614,23 +656,23 @@ async function syncNow({silent=false,downloadOnly=false,resolutions={}}={}){
    await saveSyncSafetySnapshot('Vor erstem OneDrive-Abgleich');
    const payload=cloneData(state);payload.sync={};stripDevicePrefs(payload.settings);syncProgress(30,'Lokale Daten aufteilen und Prüfsummen berechnen');
    const saved=await uploadJson(token,root.id,'htl-praxis-data.json',payload,{'If-None-Match':'*'});
-   if(before!==dataFingerprint(state))throw Error('Waehrend des Abgleichs wurden weitere lokale Aenderungen vorgenommen. Bitte erneut synchronisieren.');
+   if(dataChanged818(before))throw Error('Waehrend des Abgleichs wurden weitere lokale Aenderungen vorgenommen. Bitte erneut synchronisieren.');
    const initialMeta=await remoteMeta(token,root.id);
-   const initialData=await downloadState(token,root.id);
+   const initialData=await downloadState(token,root.id,initialMeta);const initialCheck=await remoteMeta(token,root.id);if(initialCheck?.eTag!==initialMeta?.eTag||dataChanged818(before))throw Error('Datenstand während der Erstprüfung geändert; bitte erneut abgleichen.');
    if(!initialMeta?.eTag||initialMeta.eTag!==saved?.eTag||!dataEqual(syncData(typeof initialData==='string'?JSON.parse(initialData):initialData),syncData(payload)))throw Error('Erster Upload konnte nicht vollständig bestätigt werden.');
    await commitSync(payload,initialMeta);syncProgress(100,'Erster OneDrive-Abgleich überprüft','success');if(!silent){closeModal();alert('Erster OneDrive-Abgleich erfolgreich.')}return true;
   }
   // Auch bei unveraendertem ETag die Cloud-Daten tatsaechlich lesen und vergleichen.
-  syncProgress(42,'OneDrive-Daten herunterladen');
-  const remoteRaw=base&&meta.eTag&&state.sync?.remoteETag===meta.eTag ? {...cloneData(base),version:DATA_SCHEMA_VERSION,sync:{}} : await downloadState(token,root.id);const remote=migrate(cloneData(typeof remoteRaw==='string'?JSON.parse(remoteRaw):remoteRaw));
-  if(before!==dataFingerprint(state))throw Error('Lokale Daten haben sich waehrend des Downloads geaendert. Bitte erneut synchronisieren.');
+  syncProgress(25,'OneDrive-Daten herunterladen');
+  const remoteRaw=base&&meta.eTag&&state.sync?.remoteETag===meta.eTag&&sync814Mode!=='restore' ? {...cloneData(base),version:DATA_SCHEMA_VERSION,sync:{}} : await downloadState(token,root.id,meta);const remote=migrate(remoteRaw);
+  if(dataChanged818(before))throw Error('Lokale Daten haben sich waehrend des Downloads geaendert. Bitte erneut synchronisieren.');
   const checkMeta=await remoteMeta(token,root.id);
   if(!checkMeta||checkMeta.eTag!==meta.eTag)throw Error('Der Cloud-Datenstand hat sich während des Lesens geändert. Bitte erneut abgleichen.');
   const local=syncData(state),cloud=syncData(remote);
   if(sync814Mode==='publish')throw Error('V814-Datenstand existiert bereits. Bitte normal abgleichen.');
-  if(sync814Mode==='restore'){if(!cloud.students?.length)throw Error('Cloud enthält keine Schüler. Übernahme gesperrt.');await saveSyncSafetySnapshot('Vor ausdrücklicher V814-Übernahme');if(before!==dataFingerprint(state))throw Error('Lokale Änderungen während der Sicherung');applySyncData(cloud);await commitSync(remote,meta);renderAfterSync();syncProgress(100,'V814-Daten übernommen','success');return true;}
+  if(sync814Mode==='restore'){if(!cloud.students?.length)throw Error('Cloud enthält keine Schüler. Übernahme gesperrt.');await saveSyncSafetySnapshot('Vor ausdrücklicher V814-Übernahme');if(dataChanged818(before))throw Error('Lokale Änderungen während der Sicherung');await commitSync(remote,meta,applySyncData(cloud));renderAfterSync();syncProgress(100,'V814-Daten übernommen','success');return true;}
   if(!base)throw Error('Dieses Gerät wurde noch nicht auf V814 umgestellt. Bitte lokale Sicherung exportieren und V814 übernehmen.');
-  if(!base && !state.students.length && !Object.keys(state.records||{}).length && state.classes.every(c=>c.id.startsWith("seed_class_")) && remote.classes.length){await saveSyncSafetySnapshot("Vor Erstübernahme");applySyncData(cloud);await commitSync(remote,meta);renderAfterSync();syncProgress(100,"Cloud-Daten übernommen","success");return true;}
+  if(!base && !state.students.length && !Object.keys(state.records||{}).length && state.classes.every(c=>c.id.startsWith("seed_class_")) && remote.classes.length){await saveSyncSafetySnapshot("Vor Erstübernahme");await commitSync(remote,meta,applySyncData(cloud));renderAfterSync();syncProgress(100,"Cloud-Daten übernommen","success");return true;}
   // Upgrade from older app: unchanged remote ETag is a trustworthy common base.
   if(!base&&state.sync?.remoteETag&&state.sync.remoteETag===meta.eTag)base=cloud;
   let merged;
@@ -655,17 +697,17 @@ async function syncNow({silent=false,downloadOnly=false,resolutions={}}={}){
    }
   }
   if(dataEqual(merged,cloud)){
-   if(before!==dataFingerprint(state))throw Error('Lokale Daten wurden während des Abgleichs geändert. Bitte erneut synchronisieren.');
+   if(dataChanged818(before))throw Error('Lokale Daten wurden während des Abgleichs geändert. Bitte erneut synchronisieren.');
    if(!dataEqual(local,merged))await saveSyncSafetySnapshot('Vor Uebernahme aus OneDrive');
-   if(before!==dataFingerprint(state))throw Error('Lokale Daten wurden während der Sicherung geändert. Bitte erneut synchronisieren.');
+   if(dataChanged818(before))throw Error('Lokale Daten wurden während der Sicherung geändert. Bitte erneut synchronisieren.');
    syncProgress(83,'Zusammengefuehrte Daten lokal sichern');
-   applySyncData(merged);await commitSync(remote,meta);renderAfterSync();syncProgress(100,'Cloud-Daten erfolgreich geprüft und lokal gesichert','success');if(!silent){closeModal();alert('OneDrive ist aktuell. Aenderungen wurden uebernommen.')}return true;
+   await commitSync(remote,meta,applySyncData(merged));renderAfterSync();syncProgress(100,'Cloud-Daten erfolgreich geprüft und lokal gesichert','success');if(!silent){closeModal();alert('OneDrive ist aktuell. Aenderungen wurden uebernommen.')}return true;
   }
   // Cloud nur bei unveraendertem ETag ersetzen. Bei parallelem Schreibzugriff wird 412 gemeldet.
   syncProgress(72,'Sicherheitskopien erstellen');
   await saveSyncSafetySnapshot('Vor OneDrive-Upload und Datenzusammenfuehrung');
   await makeRemoteBackup(token,root.id,remoteRaw);
-  if(before!==dataFingerprint(state))throw Error('Lokale Daten wurden während der Sicherung geändert. Bitte erneut synchronisieren.');
+  if(dataChanged818(before))throw Error('Lokale Daten wurden während der Sicherung geändert. Bitte erneut synchronisieren.');
   if(local.students?.length && !merged.students?.length)throw Error('Schutz: Schülerbestand würde leer werden.');
   const payload={...remote,...merged,sync:{}};stripDevicePrefs(payload.settings);
   syncProgress(85,'Daten sicher zu OneDrive uebertragen');
@@ -673,13 +715,13 @@ async function syncNow({silent=false,downloadOnly=false,resolutions={}}={}){
   syncProgress(92,'OneDrive-Upload überprüfen');
   const confirmedMeta=await remoteMeta(token,root.id);
   if(!confirmedMeta||!confirmedMeta.eTag||confirmedMeta.eTag!==saved?.eTag)throw Error('Der Upload wurde nicht eindeutig durch OneDrive bestätigt. Datenstand bitte prüfen; kein erfolgreicher Abgleich markiert.');
-  const confirmedRaw=await downloadState(token,root.id);
+  const confirmedRaw=await downloadState(token,root.id,confirmedMeta);const finalMeta=await remoteMeta(token,root.id);if(finalMeta?.eTag!==confirmedMeta.eTag)throw Error('Cloudstand während der Upload-Prüfung geändert; bitte erneut abgleichen.');
   const confirmed=typeof confirmedRaw==='string'?JSON.parse(confirmedRaw):confirmedRaw;
   if(!dataEqual(syncData(confirmed),syncData(payload)))throw Error('Die Datenprüfung nach dem Upload ist fehlgeschlagen. Kein erfolgreicher Abgleich bestätigt.');
-  if(before!==dataFingerprint(state))throw Error('Lokale Aenderung waehrend des Uploads. Cloud ist gespeichert; bitte erneut abgleichen, um die neue Aenderung zu uebernehmen.');
-  applySyncData(merged);await commitSync(payload,saved);renderAfterSync();syncProgress(100,'Daten in OneDrive überprüft – Abgleich erfolgreich','success');if(!silent){closeModal();alert('Aenderungen beider Geraete erfolgreich zusammengefuehrt.')}return true;
+  if(dataChanged818(before))throw Error('Lokale Aenderung waehrend des Uploads. Cloud ist gespeichert; bitte erneut abgleichen, um die neue Aenderung zu uebernehmen.');
+  await commitSync(payload,saved,applySyncData(merged));renderAfterSync();syncProgress(100,'Daten in OneDrive überprüft – Abgleich erfolgreich','success');if(!silent){closeModal();alert('Aenderungen beider Geraete erfolgreich zusammengefuehrt.')}return true;
  }catch(e){syncError(e,silent);syncProgress(syncLive.percent||0,state.sync.lastError,'error');return false}
- finally{syncBusy=false;sync814Mode='';refreshSyncDialogStatus();if(state.sync?.dirtySince||state.sync?.lastError)scheduleAutoSync()}
+ finally{syncBusy=false;sync814Mode='';syncRestoreMode818=false;releaseWake818();refreshSyncDialogStatus();if(syncUpdateWaiting818){showUpdateBanner('');syncUpdateWaiting818=false;}if(state.sync?.dirtySince||state.sync?.lastError)scheduleAutoSync()}
 
 }
 // Lesbare Konfliktanzeige; die eigentliche 3-Wege-Merge-Logik bleibt unveraendert.
@@ -778,7 +820,7 @@ async function syncPush({silent=false}={}){return syncNow({silent})}
 const AUTO_SYNC_DELAY=30000, AUTO_CHECK_INTERVAL=300000;
 let lastAutoAttempt=0;
 document.addEventListener('focusout',()=>scheduleAutoSync());
-function autoSyncBlocked(){return !state?.settings?.autoSync||!navigator.onLine||document.hidden||isMicrosoftAuthError(state.sync?.lastError)||/Daten ohne gemeinsamen Basisstand|gleichzeitige Aenderung/i.test(state.sync?.lastError||'');}
+function autoSyncBlocked(){const marker=runMarker818();return (marker?.mode==='restore'&&syncLive.phase==='interrupted')||!state?.settings?.autoSync||!navigator.onLine||document.hidden||isMicrosoftAuthError(state.sync?.lastError)||/Daten ohne gemeinsamen Basisstand|gleichzeitige Aenderung/i.test(state.sync?.lastError||'');}
 function scheduleAutoSync(){
  clearTimeout(autoSyncTimer);
  if(autoSyncBlocked())return;
@@ -793,21 +835,23 @@ async function autoSyncNow(){
  lastAutoAttempt=Date.now();
  return syncNow({silent:true});
 }
-function syncDialog(){const s=state.sync||{};openModal(`<h2>OneDrive Synchronisierung</h2><p><b>Keine automatische Loeschung:</b> Fehlende Cloud- oder Lokaldaten werden beim Abgleich bewahrt. Vor kritischen Datenwechseln wird lokal eine Sicherheitskopie angelegt. Ein altes Backup gezielt wiederherzustellen ist ein gesonderter Vorgang.</p><p>Automatischer 3-Wege-Abgleich: Aenderungen an verschiedenen Schuelern, Einheiten und Feldern werden zusammengefuehrt. Bei gleichzeitiger Bearbeitung desselben Feldes wird sicherheitshalber angehalten.</p><div class="system-grid"><div><b>Letzter Abgleich</b><br>${escapeHtml(s.lastSyncedAt?new Date(s.lastSyncedAt).toLocaleString('de-AT'):'noch nie')}</div><div><b>Lokale Aenderungen</b><br>${s.dirtySince?'ja':'nein'}</div><div><b>Auto-Sync</b><br>${state.settings.autoSync?'ein':'aus'}</div><div><b>Status</b><br><span id="syncDialogStatus7533">${escapeHtml(s.lastError?'Fehler – bitte prüfen':s.lastSyncedAt?'Letzter Abgleich erfolgreich':'Noch kein Abgleich')}</span></div></div><div id="syncDialogError7533" class="notice error-note" ${s.lastError?'':'hidden'}>${escapeHtml(s.lastError||'')}</div><div class="field"><p><b>Microsoft-Anmeldung</b>: Bei abgelaufener Anmeldung hier erneut anmelden. Die lokalen Daten bleiben erhalten.</p><button type="button" class="btn secondary" id="reauthMicrosoft">Erneut bei Microsoft anmelden</button> <button type="button" class="btn secondary" id="reauthRedirect">Anmeldung über Weiterleitung</button></div><div class="field"><label><input type="checkbox" id="autoSyncToggle" ${state.settings.autoSync?'checked':''}> Automatisch: nach Änderungen (30 Sekunden), Cloud prüfen (alle 5 Minuten)</label></div><div class="modal-actions"><button class="btn secondary" id="syncBackup">Backup exportieren</button><button class="btn secondary" id="publish814">V814 erstmalig veröffentlichen (Desktop)</button><button class="btn secondary" id="restore814">V814 übernehmen (weiteres Gerät)</button><button class="btn" id="push">Mit OneDrive abgleichen</button></div>`);
+function syncDialog(){const s=state.sync||{};openModal(`<h2>OneDrive Synchronisierung</h2><p><b>Keine automatische Loeschung:</b> Fehlende Cloud- oder Lokaldaten werden beim Abgleich bewahrt. Vor kritischen Datenwechseln wird lokal eine Sicherheitskopie angelegt. Ein altes Backup gezielt wiederherzustellen ist ein gesonderter Vorgang.</p><p>Automatischer 3-Wege-Abgleich: Aenderungen an verschiedenen Schuelern, Einheiten und Feldern werden zusammengefuehrt. Bei gleichzeitiger Bearbeitung desselben Feldes wird sicherheitshalber angehalten.</p><div class="system-grid"><div><b>Letzter Abgleich</b><br>${escapeHtml(s.lastSyncedAt?new Date(s.lastSyncedAt).toLocaleString('de-AT'):'noch nie')}</div><div><b>Lokale Aenderungen</b><br>${s.dirtySince?'ja':'nein'}</div><div><b>Auto-Sync</b><br>${state.settings.autoSync?'ein':'aus'}</div><div><b>Status</b><br><span id="syncDialogStatus7533" role="status" aria-live="polite">${escapeHtml(s.lastError?'Fehler – bitte prüfen':s.lastSyncedAt?'Letzter Abgleich erfolgreich':'Noch kein Abgleich')}</span></div></div><div id="syncDialogProgress818" class="notice" role="status" aria-live="polite" hidden></div><div id="syncDialogError7533" class="notice error-note" ${s.lastError?'':'hidden'}>${escapeHtml(s.lastError||'')}</div><div class="field"><p class="small">Bereits vollständig geprüfte Dateien werden beim nächsten Versuch wiederverwendet. Auf Mobilgeräten die App während der Synchronisierung möglichst im Vordergrund lassen.</p><p><b>Microsoft-Anmeldung</b>: Bei abgelaufener Anmeldung hier erneut anmelden. Die lokalen Daten bleiben erhalten.</p><button type="button" class="btn secondary" id="reauthMicrosoft">Erneut bei Microsoft anmelden</button> <button type="button" class="btn secondary" id="reauthRedirect">Anmeldung über Weiterleitung</button></div><div class="field"><label><input type="checkbox" id="autoSyncToggle" ${state.settings.autoSync?'checked':''}> Automatisch: nach Änderungen (30 Sekunden), Cloud prüfen (alle 5 Minuten)</label></div><div class="modal-actions"><button class="btn secondary" id="syncBackup">Backup exportieren</button><button class="btn secondary" id="publish814">V814 erstmalig veröffentlichen (Desktop)</button><button class="btn secondary" id="restore814">V814 übernehmen (weiteres Gerät)</button><button class="btn" id="push">Mit OneDrive abgleichen</button></div>`);
  document.getElementById('publish814').onclick=()=>{if(!syncBusy&&confirm('Nur am vollständigen Desktop nach Backup verwenden. Lokaler Bestand: '+JSON.stringify(counts814(state))+' . Fortfahren?')){sync814Mode='publish';syncNow()}};document.getElementById('restore814').onclick=()=>{if(!syncBusy&&confirm('Lokale Änderungen zuerst exportieren. Cloud ersetzt lokalen Stand; lokale Sicherheitskopie wird angelegt. Fortfahren?')){sync814Mode='restore';syncNow()}};document.getElementById('push').onclick=()=>syncNow({silent:false});document.getElementById('syncBackup').onclick=exportBackup;document.getElementById('reauthMicrosoft').onclick=()=>reauthenticateMicrosoft(false);document.getElementById('reauthRedirect').onclick=()=>{if(confirm('Die App wird zur Microsoft-Anmeldung weitergeleitet. Vorher bitte ein Backup exportieren, falls lokale Aenderungen vorhanden sind. Fortfahren?'))reauthenticateMicrosoft(true)};
  document.getElementById('autoSyncToggle').onchange=e=>{state.settings.autoSync=e.target.checked;if(e.target.checked){state.sync.lastError='';}saveState();if(e.target.checked)scheduleAutoSync()};refreshSyncDialogStatus();}
 function refreshSyncDialogStatus(){
  const el=document.getElementById('syncDialogStatus7533');if(!el||!state)return;
  const s=state.sync||{};
- el.textContent=syncLive.phase==='running'?'Abgleich läuft':syncLive.phase==='error'?'Fehlgeschlagen':syncLive.phase==='success'?'Erfolgreich geprüft':s.lastError?'Fehler – bitte prüfen':s.lastSyncedAt?'Letzter Abgleich erfolgreich':'Noch kein Abgleich';
- const error=document.getElementById('syncDialogError7533');if(error){const msg=syncLive.phase==='error'?syncLive.message:s.lastError||'';error.textContent=msg;error.hidden=!msg;}
- const btn=document.getElementById('push');if(btn)btn.disabled=syncBusy;const toggle=document.getElementById('autoSyncToggle');if(toggle)toggle.checked=!!state.settings.autoSync;
+ el.textContent=syncLive.phase==='running'?'Abgleich läuft':syncLive.phase==='interrupted'?'Unterbrochen – erneut abgleichen':syncLive.phase==='error'?'Fehlgeschlagen':syncLive.phase==='success'?'Erfolgreich geprüft':s.lastError?'Fehler – bitte prüfen':s.lastSyncedAt?'Letzter Abgleich erfolgreich':'Noch kein Abgleich';
+ const progress=document.getElementById('syncDialogProgress818');if(progress){progress.hidden=syncLive.phase==='idle';progress.textContent=syncLive.phase==='running'?(syncLive.percent||0)+' % · '+syncLive.message:syncLive.phase==='interrupted'?syncLive.message:syncLive.phase==='success'?'100 % · Abgleich erfolgreich geprüft':'';if(!progress.textContent)progress.hidden=true;}
+ const error=document.getElementById('syncDialogError7533');if(error){const msg=syncLive.phase==='error'?syncLive.message:syncLive.phase==='running'?'':s.lastError||'';error.textContent=msg;error.hidden=!msg;}
+ const btn=document.getElementById('push');if(btn){btn.disabled=syncBusy;btn.textContent=syncLive.phase==='interrupted'||syncLive.phase==='error'?'Abgleich erneut versuchen':'Mit OneDrive abgleichen'}for(const id of ['publish814','restore814','reauthMicrosoft','reauthRedirect']){const b=document.getElementById(id);if(b)b.disabled=syncBusy;}const toggle=document.getElementById('autoSyncToggle');if(toggle)toggle.checked=!!state.settings.autoSync;
 }
 function updateHeaderStatus(){
  const el=document.getElementById('syncStatus');if(!el||!state)return;
  const s=state.sync||{};
  let label,cls='';
  if(syncLive.phase==='running'){label='OneDrive: Abgleich läuft';}
+ else if(syncLive.phase==='interrupted'){label='OneDrive: Abgleich unterbrochen';cls='bad';}
  else if(syncLive.phase==='error'){label=isMicrosoftAuthError(syncLive.message)?'OneDrive: Anmeldung erforderlich':'OneDrive: Abgleich fehlgeschlagen';cls='bad';}
  else if(syncLive.phase==='success'){label=s.dirtySince?'OneDrive: lokal geändert':'OneDrive: geprüft';cls=s.dirtySince?'':'good';}
  else if(s.lastError){label=isMicrosoftAuthError(s.lastError)?'OneDrive: Anmeldung erforderlich':'OneDrive: Fehler – prüfen';cls='bad';}
@@ -820,22 +864,24 @@ function updateHeaderStatus(){
 
 
 // --- PWA Updates ---
-let swRegistration=null,deferredInstallPrompt=null;
+let swRegistration=null,deferredInstallPrompt=null,updateRequested818=false;
 function showUpdateBanner(version){const b=document.getElementById('updateBanner');if(!b)return;document.getElementById('updateText').textContent=`Neue Version ${version||''} verfügbar`;b.hidden=false}
 function hideUpdateBanner(){const b=document.getElementById('updateBanner');if(b)b.hidden=true}
 function compareAppVersions(a,b){const parts=v=>String(v||'').split('.').map(x=>parseInt(x,10)||0);const x=parts(a),y=parts(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0)?1:-1}return 0}
 async function checkForUpdates(silent=true){try{const r=await fetch(`./version.json?t=${Date.now()}`,{cache:'no-store'});if(!r.ok)throw new Error('Versionsdatei nicht erreichbar');const v=await r.json();if(v.version&&compareAppVersions(v.version,APP_VERSION)>0){showUpdateBanner(v.version);if(swRegistration)await swRegistration.update();if(!silent)alert(`Neue Version ${v.version} ist verfügbar.`)}else {hideUpdateBanner();if(!silent)alert(`HTL Praxis ist aktuell (Version ${APP_VERSION}).`)}}catch(e){if(!silent)alert('Updateprüfung nicht möglich: '+e.message)}}
-async function applyUpdate(){hideUpdateBanner();if(swRegistration){await swRegistration.update();if(swRegistration.waiting){swRegistration.waiting.postMessage({type:'SKIP_WAITING'});return}const installing=swRegistration.installing;if(installing){installing.addEventListener('statechange',()=>{if(installing.state==='installed')installing.postMessage({type:'SKIP_WAITING'})});return}}location.reload()}
-async function initPwa(){if(!('serviceWorker'in navigator)||location.protocol==='file:')return;try{swRegistration=await navigator.serviceWorker.register('./sw.js');navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload());swRegistration.addEventListener('updatefound',()=>{const w=swRegistration.installing;if(!w)return;w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)checkForUpdates(true)})});setTimeout(()=>checkForUpdates(true),2500);setInterval(()=>checkForUpdates(true),30*60*1000)}catch(e){console.warn('Service worker',e)}}
+async function applyUpdate(){if(syncBusy){alert('Bitte den laufenden OneDrive-Abgleich abschließen lassen.');return}updateRequested818=true;hideUpdateBanner();if(swRegistration){await swRegistration.update();if(swRegistration.waiting){swRegistration.waiting.postMessage({type:'SKIP_WAITING'});return}const installing=swRegistration.installing;if(installing){installing.addEventListener('statechange',()=>{if(installing.state==='installed')installing.postMessage({type:'SKIP_WAITING'})});return}}if(syncBusy){syncUpdateWaiting818=true;showUpdateBanner('');return}location.reload()}
+async function initPwa(){if(!('serviceWorker'in navigator)||location.protocol==='file:')return;try{swRegistration=await navigator.serviceWorker.register('./sw.js');navigator.serviceWorker.addEventListener('controllerchange',()=>{if(syncBusy){syncUpdateWaiting818=true;showUpdateBanner('');return}if(updateRequested818)location.reload()});swRegistration.addEventListener('updatefound',()=>{const w=swRegistration.installing;if(!w)return;w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)checkForUpdates(true)})});setTimeout(()=>checkForUpdates(true),2500);setInterval(()=>checkForUpdates(true),30*60*1000)}catch(e){console.warn('Service worker',e)}}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e;const b=document.getElementById('btnInstall');if(b)b.hidden=false});
 window.addEventListener('appinstalled',()=>{deferredInstallPrompt=null;const b=document.getElementById('btnInstall');if(b)b.hidden=true});
 
 // UI bindings
 function bindUi(){document.getElementById('btnLock').onclick=lockApplication;document.getElementById('btnDashboard').onclick=()=>{route={type:'dashboard'};render()};document.getElementById('btnImport').onclick=importDialog;document.getElementById('btnSettings').onclick=settingsDialog;document.getElementById('btnSync').onclick=syncDialog;document.getElementById('btnAddClass').onclick=addClassDialog;document.getElementById('yearSelect').onchange=e=>{state.activeYear=e.target.value;saveState();route={type:'dashboard'};render()};document.getElementById('fileImport').onchange=e=>{if(e.target.files[0])importCsv(e.target.files[0]);e.target.value=''};document.getElementById('curriculumImport').onchange=e=>{if(e.target.files[0])importCurriculumFile(e.target.files[0]);e.target.value=''};document.getElementById('photoPicker').onchange=e=>{if(e.target.files[0])processPhoto(e.target.files[0]);e.target.value=''};document.getElementById('btnInstall').onclick=async()=>{if(deferredInstallPrompt){deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;document.getElementById('btnInstall').hidden=true}else alert('Im Browser-Menü „App installieren“ bzw. am Handy „Zum Startbildschirm hinzufügen“ wählen.')};document.getElementById('applyUpdate').onclick=applyUpdate;document.getElementById('dismissUpdate').onclick=hideUpdateBanner}
-async function boot(){state=makeInitialState();await requireMicrosoftLogin();state=await loadState();if(/Automatischer Abgleich wurde vorsorglich deaktiviert/.test(state.sync?.lastError||'')){state.sync.lastError=state.sync.lastError.replace(/ Automatischer Abgleich wurde vorsorglich deaktiviert\./,'');state.settings.autoSync=true;await idbSet('state',state);}applySchoolBranding();bindUi();initPlanning7528();render();updateHeaderStatus();await initPwa();window.addEventListener('online',()=>{updateHeaderStatus();if(state.settings.autoSync)autoSyncNow()});window.addEventListener('offline',updateHeaderStatus);window.addEventListener('focus',()=>{if(state.settings.autoSync&&Date.now()-lastAutoAttempt>AUTO_CHECK_INTERVAL)autoSyncNow()});setInterval(()=>{if(state.settings.autoSync&&navigator.onLine)autoSyncNow()},AUTO_CHECK_INTERVAL);if(state.settings.autoSync&&navigator.onLine)setTimeout(()=>autoSyncNow(),3000)}
+async function boot(){state=makeInitialState();await requireMicrosoftLogin();try{state=await loadState()}catch(e){const gate=document.getElementById('authGate'),button=document.getElementById('authLogin');gate.hidden=false;document.body.classList.add('auth-locked');document.getElementById('authTitle').textContent='Lokale Daten nicht verfügbar';document.getElementById('authMessage').textContent=e.message+' – Die App wurde zum Schutz des Datenbestands gestoppt. Bitte neu laden, keine Browserdaten löschen.';button.textContent='Erneut versuchen';button.disabled=false;button.onclick=()=>location.reload();return;}if(/Automatischer Abgleich wurde vorsorglich deaktiviert/.test(state.sync?.lastError||'')){state.sync.lastError=state.sync.lastError.replace(/ Automatischer Abgleich wurde vorsorglich deaktiviert\./,'');state.settings.autoSync=true;await idbSet('state',state);}applySchoolBranding();bindUi();initPlanning7528();render();restoreRun818();updateHeaderStatus();await initPwa();window.addEventListener('online',()=>{updateHeaderStatus();if(state.settings.autoSync)autoSyncNow()});window.addEventListener('offline',updateHeaderStatus);window.addEventListener('focus',()=>{if(state.settings.autoSync&&Date.now()-lastAutoAttempt>AUTO_CHECK_INTERVAL)autoSyncNow()});setInterval(()=>{if(state.settings.autoSync&&navigator.onLine)autoSyncNow()},AUTO_CHECK_INTERVAL);if(state.settings.autoSync&&navigator.onLine)setTimeout(()=>autoSyncNow(),3000)}
 document.addEventListener('focusout',()=>scheduleAutoSync());
 modal.addEventListener('close',()=>scheduleAutoSync());
-document.addEventListener('visibilitychange',()=>{if(!state)return;if(document.hidden){clearTimeout(saveTimer);idbSet('state',state).catch(console.warn)}else {updateHeaderStatus();scheduleAutoSync()}});
+function restoreRun818(){const previous=runMarker818();if(!previous||!['running','error','interrupted'].includes(previous.phase))return;syncLive={phase:'interrupted',percent:previous.percent||0,startedAt:Date.now(),message:'',verified:false};const msg=previous.mode==='restore'?'Cloud-Übernahme unterbrochen. Bitte Sicherung prüfen und „V814 übernehmen“ erneut auswählen.':'Letzter OneDrive-Abgleich nicht abgeschlossen. Erneut abgleichen – geprüfte Dateien werden wiederverwendet.';syncProgress(previous.percent||0,msg,'interrupted');}
+document.addEventListener('visibilitychange',()=>{if(!state)return;if(document.hidden){clearTimeout(saveTimer);idbSet('state',state).catch(console.warn)}else {if(syncBusy)wake818();updateHeaderStatus();scheduleAutoSync()}});
+window.addEventListener('pageshow',e=>{if(e.persisted&&!syncBusy&&state){restoreRun818();updateHeaderStatus()}});
 boot();
 
 

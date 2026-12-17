@@ -1,0 +1,23 @@
+HTL Praxis – 8.0.18 | OneDrive
+=============================
+1. Am vollständigen Desktop ein JSON-Backup exportieren.
+2. ZIP entpacken und alle enthaltenen Dateien im bestehenden GitHub-Repository ersetzen.
+3. Auf beiden Geräten aktualisieren (Einstellungen > Updates prüfen), bis 8.0.18 angezeigt wird.
+4. Mobilgerät: OneDrive > Mit OneDrive abgleichen. App möglichst im Vordergrund lassen.
+5. Wenn eine Verbindung abbricht oder das Betriebssystem die App beendet:
+   App erneut öffnen, OneDrive > Abgleich erneut versuchen.
+   Vollständig übertragene und SHA-256-geprüfte Objekte werden – soweit im
+   lokalen Zwischenspeicher vorhanden – wiederverwendet.
+6. Nur bei ausdrücklichem Wunsch, den lokalen Bestand durch die Cloud zu
+   ersetzen, und nach Sicherung „V814 übernehmen“ verwenden.
+   „V814 erstmalig veröffentlichen“ ist für dieses Update nicht erforderlich.
+
+Die bestehende OneDrive-Struktur bleibt gleich. Die Zwischenablage ist auf
+128 MiB je Konto/Objektordner begrenzt; der tatsächlich verfügbare lokale
+Gerätespeicher kann die Wiederaufnahme einschränken.
+Der Browser kann Hintergrundarbeit bei Display-Sperre trotzdem unterbrechen.
+Erfolg wird erst nach vollständiger Prüfung des Bestands und lokaler Speicherung angezeigt.
+
+Teststatus: JavaScript-Syntax; simulierte Downloadfehler, Zeitüberschreitungen,
+Wiederaufnahme via persistent modelliertem Speicher, falsche Prüfsumme und
+Cloudstandwechsel. Kein Test mit dem persönlichen OneDrive oder Mobilgerät.

@@ -1,3 +1,12 @@
+8.0.18 - 17.12.2026
+- OneDrive: gepruefte Downloadobjekte dauerhaft lokal zwischenspeichern (IndexedDB).
+- Wiederaufnahme nach App-Neustart/Verbindungsabbruch; aktuelle Cloudreferenzen und SHA-256-Pruefsummen werden erneut geprueft.
+- Sichtbarer Abschnitts-/Dateifortschritt, Wiederholungen und Zeitlimits; Abbruchstatus bleibt nach Neustart sichtbar.
+- Keine automatische App-Neuladung waehrend eines Sync; Bildschirm-Wachhaltesperre, soweit vom Geraet unterstuetzt.
+- Geringere Arbeitsspeicherlast; lokaler Datenstand und gemeinsamer Sync-Basisstand atomar gespeichert.
+- Lokale Lesefehler stoppen die App statt einen leeren Datenbestand zu laden.
+- Cloudformat V814 und Datenbankschema unveraendert. Keine Neuveroeffentlichung der Nutzerdaten erforderlich.
+
 8.0.1 - 26.11.2026
 - Blockeinstellungen direkt neben Gruppentitel; Gruppenmenue mehrzeilig.
 

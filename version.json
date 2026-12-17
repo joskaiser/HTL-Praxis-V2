@@ -1,6 +1,6 @@
 {
-  "version": "8.0.17",
+  "version": "8.0.18",
   "dataSchema": 4,
-  "released": "2026-11-26",
-  "notes": "Gruppenauswertung, Blockplanung und Einheitenkopie"
+  "released": "2026-12-17",
+  "notes": "Unterbrechungsfester OneDrive-Abgleich mit lokalem Datei-Zwischenspeicher und Wiederaufnahme"
 }
