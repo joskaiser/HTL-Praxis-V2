@@ -292,3 +292,12 @@ dialog.lottery-dialog:fullscreen{width:100vw;max-width:none;height:100dvh;max-he
 .tag-status819 button{display:block;margin-top:8px}
 .tag-card summary .tag-mark-group{display:inline-flex;vertical-align:middle}
 @media(max-width:600px){.tag-sign-actions819 button{font-size:.95rem;padding:10px 6px}.tag-direct819{padding:10px}}
+
+/* V8.0.20: single, responsive photo/file dialogue with explicit pickers */
+.image-intake820{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.58);display:flex;align-items:center;justify-content:center;padding:16px}
+.image-intake-card820{background:var(--card,#fff);color:var(--text,#222);padding:22px;border-radius:12px;max-width:480px;width:100%;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 12px 35px #0005}
+.image-intake-card820 h2{margin-top:0}
+.image-intake-actions820{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+.image-intake-actions820 button{white-space:normal;overflow-wrap:normal;min-height:44px;width:100%}
+.image-intake-actions820 [data-cancel]{grid-column:1/-1}
+@media(max-width:440px){.image-intake-card820{padding:16px}.image-intake-actions820{grid-template-columns:1fr}}

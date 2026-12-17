@@ -1,3 +1,9 @@
+8.0.20 - 17.12.2026
+- OneDrive: automatisch alle 30 Minuten abgleichen; auf jedem Gerät einmalig aktiviert und danach individuell abschaltbar.
+- Fälliger Abgleich nach Rückkehr in die App oder Wiederverbindung; keine parallelen Abgleiche. Anzeige der nächsten geplanten Uhrzeit.
+- Foto-Dialog: je eine Kamera- und Datei-Schaltfläche; Scan-Funktion und automatisch erzeugte Doppelungen entfernt. Mobile Darstellung verbessert.
+- Datenformat, bestehende Daten und Plus-/Minus-Erfassung aus V8.0.19 unverändert.
+
 8.0.19 - 17.12.2026
 - Plus/Minus: aktiven Tag auswählen, optional Bemerkung eintragen, mit einem Klick direkt erfassen.
 - Sofortige runde Symbolanzeige, lokale Speicherbestaetigung, Fehlermeldung mit Wiederholung.

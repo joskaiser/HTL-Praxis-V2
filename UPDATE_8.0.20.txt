@@ -1,0 +1,22 @@
+HTL Praxis – 8.0.20
+===================
+
+OneDrive-Automatik
+- Alle 30 Minuten seit dem letzten Abgleich; auch ohne lokale Änderungen.
+- Auf jedem Gerät einmalig automatisch eingeschaltet, über den OneDrive-Dialog oder die Einstellungen abschaltbar.
+- Nächste geplante Uhrzeit im OneDrive-Dialog. Manueller Abgleich weiterhin möglich.
+- Bei fehlender Verbindung, pausierter App, laufender Eingabe oder geöffnetem Dialog wird der fällige Abgleich nachgeholt, sobald die App wieder bereit ist. Kein paralleler Abgleich und keine automatische Konfliktentscheidung.
+- Bei geschlossener oder vom Betriebssystem angehaltener App ist kein verlässlicher Hintergrundabgleich möglich.
+
+Foto-Dialog
+- Genau eine Schaltfläche „Foto aufnehmen“ und eine „Datei auswählen“; zusätzlich „Abbrechen“.
+- Einfügen aus der Zwischenablage und Ziehen/Ablegen bleibt möglich. PDF-Auswahl in Bereichen, die bereits PDFs unterstützen, bleibt erhalten.
+- Keine separate Scan-Funktion; die PWA kann den nativen Dokumentenscanner nicht direkt aufrufen.
+
+Installation
+1. Vor dem Update ein Backup exportieren.
+2. ZIP entpacken; alle enthaltenen Dateien im bestehenden GitHub-Repository ersetzen und committen.
+3. GitHub Pages aktualisieren lassen, Desktop und Mobilgerät neu öffnen und Version 8.0.20 kontrollieren.
+4. Kein erneutes Veröffentlichen des persönlichen OneDrive-Datenbestands erforderlich.
+
+V8.0.19 bleibt enthalten. Automatik, Bilddialog-Logik, direkte Plus-/Minus-Erfassung und OneDrive-Wiederaufnahme wurden mit simulierten Tests geprüft. Kein Realgerätetest.

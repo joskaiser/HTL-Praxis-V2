@@ -1,6 +1,6 @@
 {
-  "version": "8.0.19",
+  "version": "8.0.20",
   "dataSchema": 4,
   "released": "2026-12-17",
-  "notes": "Direkte Plus-/Minus-Erfassung mit sofortiger Anzeige und lokaler Speicherbestätigung"
+  "notes": "Automatischer OneDrive-Abgleich alle 30 Minuten; Foto-Dialog bereinigt"
 }

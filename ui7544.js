@@ -16,7 +16,7 @@
  }
  let start=null;
  document.addEventListener('touchstart',e=>{
-  if(e.touches.length!==1||e.touches[0].clientX>32||document.querySelector('dialog[open]')||document.body.classList.contains('auth-locked')){start=null;return}
+  if(e.touches.length!==1||e.touches[0].clientX>32||document.querySelector('dialog[open],[data-image-intake]')||document.body.classList.contains('auth-locked')){start=null;return}
   const t=e.touches[0];start={x:t.clientX,y:t.clientY,at:Date.now()};
  },{passive:true});
  document.addEventListener('touchend',e=>{
@@ -33,7 +33,7 @@
   if(root.nodeType===1&&root.matches?.('input[type="file"]'))inputs.push(root);
   root.querySelectorAll?.('input[type="file"]').forEach(x=>inputs.push(x));
   for(const input of inputs){
-   if(input.dataset.cameraEnhanced||input.id==='photoPicker'||input.hasAttribute('data-camera-proxy'))continue;
+   if(input.dataset.cameraEnhanced||input.hidden||input.id==='photoPicker'||input.hasAttribute('capture')||input.hasAttribute('data-camera-proxy')||input.hasAttribute('data-no-auto-camera')||input.closest('[data-image-intake],[hidden]'))continue;
    const accept=(input.getAttribute('accept')||'').toLowerCase();
    if(!(accept.includes('image')||accept.includes('.png')||accept.includes('.jpg')))continue;
    input.dataset.cameraEnhanced='1';
