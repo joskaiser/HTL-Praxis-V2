@@ -1,0 +1,24 @@
+HTL Praxis – 8.0.19
+===================
+Plus/Minus direkt erfassen:
+1. Schüler und Einheit auswählen.
+2. Aktiven Tag auswählen (z. B. Pünktlichkeit).
+3. Optional eine Bemerkung eintippen.
+4. + Positiv oder − Negativ anklicken. Ein zweiter Speichern-Klick entfällt.
+5. Das runde Symbol erscheint sofort; „lokal gespeichert“ bestätigt den
+   abgeschlossenen Schreibvorgang. Bei fehlgeschlagener Ablage erscheint
+   eine Fehlermeldung mit Möglichkeit zum erneuten Speichern.
+6. In der Gruppenansicht und in der Tag-Auswertung werden dieselben Daten
+   verwendet; +/-0,5 Punkte je Eintrag wie bisher, mit bisheriger Gewichtung.
+
+Für die Aktualisierung alle Dateien im bestehenden GitHub-Repository ersetzen.
+Auf Desktop und Mobilgerät die angezeigte App-Version 8.0.19 kontrollieren.
+Kein Neuveröffentlichen der persönlichen OneDrive-Daten nötig.
+
+V8.0.18 bleibt vollständig enthalten. Bereits gespeicherte alte Bewertungen
+werden mit angezeigt; nicht wirklich gespeicherte Eingaben können nicht
+nachträglich wiederhergestellt werden.
+
+Geprüft: simulierte Klicks, sofortige Symbolanzeige, Datenspeicherung,
+Mehrfachvergabe, +/-0,5-Punkte-Berechnung, Gruppenübersicht, Tag-Auswertung,
+Speicherfehler und Wiederöffnung; JavaScript-Syntax. Kein Realgerätetest.

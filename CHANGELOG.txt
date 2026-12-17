@@ -1,3 +1,9 @@
+8.0.19 - 17.12.2026
+- Plus/Minus: aktiven Tag auswählen, optional Bemerkung eintragen, mit einem Klick direkt erfassen.
+- Sofortige runde Symbolanzeige, lokale Speicherbestaetigung, Fehlermeldung mit Wiederholung.
+- Einheitliche Auswertung von Plus/Minus über bestehende bonusPoints-Daten; Zuordnung nach Schueler, Einheit und Tag; +/-0,5 weiterhin unveraendert.
+- Alte gespeicherte Bewertungen bleiben erhalten. OneDrive-Format und die Abgleichsverbesserungen aus 8.0.18 bleiben bestehen.
+
 8.0.18 - 17.12.2026
 - OneDrive: gepruefte Downloadobjekte dauerhaft lokal zwischenspeichern (IndexedDB).
 - Wiederaufnahme nach App-Neustart/Verbindungsabbruch; aktuelle Cloudreferenzen und SHA-256-Pruefsummen werden erneut geprueft.

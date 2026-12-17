@@ -1,6 +1,6 @@
 {
-  "version": "8.0.18",
+  "version": "8.0.19",
   "dataSchema": 4,
   "released": "2026-12-17",
-  "notes": "Unterbrechungsfester OneDrive-Abgleich mit lokalem Datei-Zwischenspeicher und Wiederaufnahme"
+  "notes": "Direkte Plus-/Minus-Erfassung mit sofortiger Anzeige und lokaler Speicherbestätigung"
 }
