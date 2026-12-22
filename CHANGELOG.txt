@@ -1,3 +1,9 @@
+8.0.22 - 22.12.2026
+- Zwischennoten (1-, 2+, 2-, 3+, 3-, 4+, 4-, 5+) automatisch aus bestehendem Notenschlüssel; Ganznotengrenzen unverändert.
+- Bewertungsberichte: Fehlstunden je Tag (UE), Tagesübersicht je Gruppe, ganztägige Abwesenheit grau schraffiert.
+- Schraffur und Fehlstunden auch im Druck, PDF-Ablage (kompakt) und Laufblatt.
+- Keine Änderung am Cloudformat oder Bewertungsdaten.
+
 8.0.21 - 17.12.2026
 - Plus/Minus: Einmalige Anzeige mit Tag, rundem Symbol, Bemerkung sowie Bearbeiten/Entfernen unter „Bereits vergebene Zusatzpunkte“.
 - Note: gewichteter Grunddurchschnitt einschließlich Checklisten; alle effektiven Zusatzpunkte der ausgewählten Einheiten einmalig hinzurechnen, auch bei Einheiten ohne Zahlenbewertung. Faktor pro Einheit bleibt erhalten. Erst am Ende begrenzen.

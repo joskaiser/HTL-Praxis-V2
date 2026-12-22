@@ -1,6 +1,6 @@
 {
-  "version": "8.0.21",
+  "version": "8.0.22",
   "dataSchema": 4,
-  "released": "2026-12-17",
-  "notes": "Einmalige Zusatzpunktanzeige, einheitliche Notenberechnung und Schülernavigation"
+  "released": "2026-12-22",
+  "notes": "Zwischennoten und tagesbezogene Fehlstunden in allen Bewertungsberichten"
 }

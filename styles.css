@@ -312,3 +312,11 @@ dialog.lottery-dialog:fullscreen{width:100vw;max-width:none;height:100dvh;max-he
 .tag-already .tag-entry-list{flex-basis:100%}.tag-already>.small{flex-basis:100%}
 @media(max-width:820px){.student-navigation821{left:50%;width:min(640px,calc(100% - 16px));gap:5px;padding:8px 7px calc(8px + env(safe-area-inset-bottom));grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr)}.student-navigation821 button{font-size:12px;padding:6px 4px}.student-navigation-spacer821{height:calc(94px + env(safe-area-inset-bottom))}}
 @media print{.student-navigation-spacer821{display:none!important}}
+
+/* V8.0.22: gray hatching on full-day absences, including printing and sticky first cells. */
+.report-absent822,.report-page .report-table tr.report-absent822>td,.report-page .report-table td.report-absent822{background:#ededed repeating-linear-gradient(135deg,transparent 0 5px,#cfcfcf 5px 6px)!important;color:#242b31;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.report-attendance822 th:not(:first-child),.report-attendance822 td:not(:first-child){text-align:center;min-width:72px}
+.report-attendance822 th:first-child,.report-attendance822 td:first-child{min-width:120px}
+.report-attendance-hours822{display:block;font-variant-numeric:tabular-nums;font-weight:600}.report-attendance822 small,.report-table td.report-absent822 small{display:block;font-size:.8em;line-height:1.15}
+.report-attendance-wrap822{margin:8px 0 12px}.report-attendance-legend822 .report-absent822{display:inline-block;padding:3px 6px;border:1px solid #bcbcbc;border-radius:4px}
+@media print{.report-attendance822 td,.report-attendance822 th{min-width:0!important;overflow-wrap:anywhere}.report-attendance-wrap822{break-inside:avoid-page}.report-absent822,.report-page .report-table tr.report-absent822>td,.report-page .report-table td.report-absent822{print-color-adjust:exact;-webkit-print-color-adjust:exact}}

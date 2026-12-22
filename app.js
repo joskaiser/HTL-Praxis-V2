@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION='8.0.21';
+const APP_VERSION='8.0.22';
 const DATA_SCHEMA_VERSION=4;
 const DB_NAME='htl-praxis-db';
 const DB_STORE='app';
@@ -106,7 +106,7 @@ function getRecord(sid,uid,create=true){const k=recKey(sid,uid);if(!state.record
 function currentUnit(cid,gid=null){const us=classUnits(cid,gid),today=new Date().toISOString().slice(0,10);return [...us].reverse().find(u=>u.date<=today)||us[0]}
 function studentAvg(sid){const vals=Object.entries(state.records).filter(([k])=>k.startsWith(sid+'::')).map(([,r])=>r.absent?null:r.ratings?.Lehrer).filter(v=>Number.isFinite(v)&&v>=1&&v<=10);return average(vals)}
 
-function calcMissedUE(c,r,sid=null,unitId=null){if(!c||!r)return 0;if(r.present===true&&!r.absent)return 0;if(r.absenceOverride!==''&&r.absenceOverride!=null&&!Number.isNaN(Number(r.absenceOverride)))return Number(r.absenceOverride);const unit=state.units.find(u=>u.id===(unitId||r._unitId)),group=state.students.find(s=>s.id===(sid||r._studentId))?.groupId;const g=c.groups?.find(x=>x.id===group);const sch=classSchedule(c,unit,g),total=classScheduleMinutes(c,unit,g);if(r.absent)return total/50;const first=mins(sch.blocks[0][0]),last=mins(sch.blocks.at(-1)[1]);const a=r.arrive?mins(r.arrive):first,l=r.leave?mins(r.leave):last;let present=0;sch.blocks.forEach(([s,e])=>{const bs=mins(s),be=mins(e);present+=Math.max(0,Math.min(l,be)-Math.max(a,bs))});return Math.max(0,total-present)/50}
+function calcMissedUE(c,r,sid=null,unitId=null){if(!c||!r)return 0;if(r.present===true&&!r.absent)return 0;if(r.absenceOverride!==''&&r.absenceOverride!=null&&!Number.isNaN(Number(r.absenceOverride)))return Number(r.absenceOverride);const unit=state.units.find(u=>u.id===(unitId||r._unitId)),group=unit?.groupId??state.students.find(s=>s.id===(sid||r._studentId))?.groupId;const g=c.groups?.find(x=>x.id===group);const sch=classSchedule(c,unit,g),total=classScheduleMinutes(c,unit,g);if(r.absent)return total/50;const first=mins(sch.blocks[0][0]),last=mins(sch.blocks.at(-1)[1]);const a=r.arrive?mins(r.arrive):first,l=r.leave?mins(r.leave):last;let present=0;sch.blocks.forEach(([s,e])=>{const bs=mins(s),be=mins(e);present+=Math.max(0,Math.min(l,be)-Math.max(a,bs))});return Math.max(0,total-present)/50}
 function totalAbsence(sid){const s=student(sid),c=cls(s?.classId);return Object.entries(state.records).filter(([k])=>k.startsWith(sid+'::')).reduce((a,[k,r])=>a+calcMissedUE(c,r,sid,k.split('::')[1]),0)}
 function teacherPresence(c,u){const sch=classSchedule(c,u),total=classScheduleMinutes(c,u);if(!u)return{present:0,total,ue:0,totalUE:total/50};const first=mins(sch.blocks[0][0]),last=mins(sch.blocks.at(-1)[1]);const a=u.teacherArrive?mins(u.teacherArrive):first,l=u.teacherLeave?mins(u.teacherLeave):last;let p=0;sch.blocks.forEach(([s,e])=>{p+=Math.max(0,Math.min(l,mins(e))-Math.max(a,mins(s)))});return{present:p,total,ue:p/50,totalUE:total/50}}
 

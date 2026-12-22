@@ -1,0 +1,38 @@
+HTL Praxis – 8.0.22
+===================
+
+Zwischennoten
+- Automatische interne Bewertungsnoten: 1, 1-, 2+, 2, 2-, 3+, 3, 3-,
+  4+, 4, 4-, 5+, 5.
+- Die bestehenden Ganznotengrenzen und die Berechnung der gewichteten
+  Punkte einschließlich Zusatzpunkten bleiben unverändert. Innerhalb
+  jedes Bereichs ist das obere Drittel mit + und das untere mit - versehen.
+  Am oberen/unteren Ende der Skala entfallen 1+ und 5-.
+  Beispiel mit Standardgrenzen: 8,5 = 2+; 8,75 = 1-; 9,5 = 1.
+  Eine 5+ liegt weiterhin im Bereich der Note 5.
+- Die Zwischennoten werden in Detailansicht, Auswertungen, PDFs und
+  Laufblatt-Vorschlag angezeigt; bereits manuell gespeicherte Laufblattnoten
+  bleiben unverändert. Die Auswahl im Laufblatt umfasst auch Zwischenstufen.
+
+Anwesenheit / Fehlstunden
+- Gruppenbericht: Matrix der Fehlstunden je Schüler und Datum (UE).
+- Schülerbericht: Fehlstunden pro Unterrichtseinheit; bei mehreren
+  Einheiten am gleichen Tag zusätzlich Tagesgesamtwerte.
+- Ganztägig abwesende Zeilen/Felder sind grau schraffiert und beschriftet.
+- 0 = keine erfassten Fehlstunden; – = kein Eintrag / keine zugehörige Einheit.
+- Die Schraffur ist auch für Druck/PDF und die kompakte PDF-ZIP-Ablage
+  vorgesehen. Kompakte PDFs zeichnen sie als Vektorgrafik.
+- Die bisherigen Anwesenheitsdaten und benutzerdefinierten Unterrichtszeiten
+  werden unverändert verwendet. Bei mehreren Einheiten je Datum werden
+  die erfassten Fehlstunden summiert.
+
+Installation
+- Backup exportieren.
+- ZIP entpacken; alle enthaltenen Dateien im bestehenden GitHub-Repository
+  ersetzen und committen. Nach Aktualisierung Version 8.0.22 kontrollieren.
+- Kein erneutes Veröffentlichen des OneDrive-Datenbestands erforderlich.
+
+Geprüft: Notengrenzen, angepasster Notenschlüssel, Fehlstunden je Datum,
+Teil-/Ganzabwesenheit, Berichtsgenerierung und kompakte PDF-Ausgabe mit
+Schraffur, vorangegangene Funktions- und Synchronisierungs-Regressionstests.
+PDF-Probe gerendert und visuell geprüft. Kein Realgerätetest.
