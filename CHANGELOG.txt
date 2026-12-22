@@ -1,3 +1,10 @@
+8.0.21 - 17.12.2026
+- Plus/Minus: Einmalige Anzeige mit Tag, rundem Symbol, Bemerkung sowie Bearbeiten/Entfernen unter „Bereits vergebene Zusatzpunkte“.
+- Note: gewichteter Grunddurchschnitt einschließlich Checklisten; alle effektiven Zusatzpunkte der ausgewählten Einheiten einmalig hinzurechnen, auch bei Einheiten ohne Zahlenbewertung. Faktor pro Einheit bleibt erhalten. Erst am Ende begrenzen.
+- Gleiche Notenberechnung für Schülerdetail, Gruppen-/Schülerauswertung, PDF und Laufblatt-Vorschlag.
+- Vorheriger/nächster Schüler derselben Gruppe über dauerhaft sichtbare Navigation; Einheit und aktiver Tag bleiben ausgewählt.
+- Keine Änderung am Cloudformat oder an gespeicherten Bewertungsdaten.
+
 8.0.20 - 17.12.2026
 - OneDrive: automatisch alle 30 Minuten abgleichen; auf jedem Gerät einmalig aktiviert und danach individuell abschaltbar.
 - Fälliger Abgleich nach Rückkehr in die App oder Wiederverbindung; keine parallelen Abgleiche. Anzeige der nächsten geplanten Uhrzeit.

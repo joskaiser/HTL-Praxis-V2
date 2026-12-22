@@ -1,6 +1,6 @@
 {
-  "version": "8.0.20",
+  "version": "8.0.21",
   "dataSchema": 4,
   "released": "2026-12-17",
-  "notes": "Automatischer OneDrive-Abgleich alle 30 Minuten; Foto-Dialog bereinigt"
+  "notes": "Einmalige Zusatzpunktanzeige, einheitliche Notenberechnung und Schülernavigation"
 }

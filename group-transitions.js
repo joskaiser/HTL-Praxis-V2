@@ -12,7 +12,7 @@ function transitionUnitHasData(cid,gid,u){
   return !!(r.absent||r.present===false||r.absenceOverride||r.arrive||r.leave||r.arriveReason||r.leaveReason||r.topicOverride||r.comment||
    Object.values(r.ratings||{}).some(v=>typeof validRating==='function'&&validRating(v)!==null)||
    Object.values(r.ratingNotes||{}).some(Boolean)||Object.values(r.ratingPhotos||{}).some(Boolean)||
-   (r.workPhotos||[]).length||(r.workDocuments||[]).length||Object.values(r.ratingDocuments||{}).some(Boolean));
+   bonusEntries819(r).some(b=>bonusSign819(b))||(r.workPhotos||[]).length||(r.workDocuments||[]).length||Object.values(r.ratingDocuments||{}).some(Boolean));
  });
  return meaningful||!!(u.notes&&u.notes.trim())||!!(u.topic&&u.topic.trim()&&!/^einheit$/i.test(u.topic.trim())&&!/^unterricht$/i.test(u.topic.trim()));
 }
@@ -23,12 +23,9 @@ function transitionSuggestedDates(cid,gid){
 function transitionSuggestedGrade(cid,gid,sid,start,end){
  if(!start||!end)return '';
  const weights=classWeights(cid);
- let total=0,den=0;
- for(const u of classUnits(cid,gid).filter(u=>u.date>=start&&u.date<=end)){
-  const detail=scoreDetail(getRecord(sid,u.id,false),weights,u.id);
-  if(detail&&detail.average!==null&&detail.weightSum>0){total+=detail.weightedPoints;den+=detail.weightSum;}
- }
- return den?String(gradeFor(cid,total/den)):'';
+ const details=classUnits(cid,gid).filter(u=>u.date>=start&&u.date<=end).map(u=>scoreDetail(getRecord(sid,u.id,false),weights,u.id));
+ const grade=gradeAggregate821(details);
+ return grade.average==null?'':String(gradeFor(cid,grade.average));
 }
 function groupTransitionDialog(cid,gid,tid=''){
  const c=cls(cid),g=c?.groups.find(x=>x.id===gid);if(!g)return;

@@ -39,21 +39,19 @@ function unitChecklistScore(sid,u,tid){
 // Der gewichtete Grunddurchschnitt bleibt erhalten; Checklistengewichte
 // sind Prozentanteile an der Einheit. Nur bewertete Checklisten zählen.
 const unitChecklistBaseScoreDetail=scoreDetail;
-scoreDetail=function(r,weights){
- const base=unitChecklistBaseScoreDetail(r,weights);
+scoreDetail=function(r,weights,unitId){
+ const base=unitChecklistBaseScoreDetail(r,weights,unitId);
  if(!r||r.absent)return base;
- const u=state.units.find(x=>x.id===r._unitId);
+ const u=state.units.find(x=>x.id===(unitId??r._unitId));
  if(!u||!Array.isArray(u.checklistIds)||!u.checklistIds.length)return base;
  const entries=u.checklistIds.map(id=>({id,score:unitChecklistScore(r._studentId,u,id),weight:Math.max(0,Number(u.checklistWeights?.[id]??20)||0)})).filter(x=>x.score!==null&&x.weight>0);
  if(!entries.length)return base;
- const total=entries.reduce((n,x)=>n+x.weight,0);
- const fraction=Math.min(100,total)/total;
+ const total=entries.reduce((n,x)=>n+x.weight,0),share=Math.min(100,total)/100;
  const weighted=entries.reduce((n,x)=>n+x.score*x.weight,0)/total;
- const original=base?.average;
- // Ohne normale Bewertung wird die Checkliste allein bewertet.
- const avg=original===null||original===undefined?weighted:original*(1-Math.min(100,total)/100)+weighted*Math.min(100,total)/100;
- const denominator=base?.weightSum||100;
- return {...(base||{points:0,bonus:0,count:0}),average:Math.min(10,avg),weightedPoints:Math.min(10,avg)*denominator,weightSum:denominator,count:(base?.count||0)+entries.length};
+ const original=base?.baseAverage;
+ // Apply the mark only after checklist weighting, never dilute it by the checklist share.
+ const avg=original==null?weighted:original*(1-share)+weighted*share;
+ return scoreResult821(avg,base?.weightSum||100,base?.points??null,base?.bonus??0,(base?.count||0)+entries.length);
 };
 // Bewertungsfelder direkt in der Einheitsübersicht ergänzen.
 const unitChecklistRenderWithScores=renderGroup;

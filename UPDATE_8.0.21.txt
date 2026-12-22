@@ -1,0 +1,39 @@
+HTL Praxis – 8.0.21
+===================
+
+Schülerbewertung
+- Ein bereits vergebener Plus-/Minus-Eintrag erscheint im Detail nur einmal:
+  unter „Bereits vergebene Zusatzpunkte – aktuelle Einheit“.
+- Die Einträge können dort bearbeitet oder entfernt werden.
+- Frühere Einheiten über den Einheitenschalter oder die Auswertung einsehen.
+- Vorheriger / nächster Schüler am unteren Bildschirmrand. Die Reihenfolge
+  entspricht der Gruppenübersicht. Die gewählte Einheit und der aktive Tag
+  bleiben erhalten; am Ende der Gruppe wird nicht umgesprungen.
+
+Notenberechnung
+1. Gewichteten Grunddurchschnitt der Zahlenbewertungen einschließlich
+   bewerteter Checklisten ermitteln (fehlende Bewertungen zählen nicht als 0).
+2. Nettozusatzpunkte sämtlicher ausgewählter Einheiten addieren: +0,5 bzw.
+   -0,5 je Eintrag, multipliziert mit dem hinterlegten Einheitenfaktor.
+   Auch Einheiten ohne Zahlenbewertung tragen ihre Zusatzpunkte bei.
+3. Erst das Gesamtergebnis begrenzen (maximal 10, bei normaler Bewertung
+   mindestens 1 Punkt), und den vorhandenen Notenschlüssel anwenden.
+
+Beispiel: gewichteter Grunddurchschnitt 7,5; 2 Plus und 1 Minus bei Faktor 1
+sind zusammen +0,5; Ergebnis 8,0. Ohne gewichtete Zahlenbewertung gibt es
+noch keine Note. Ganztägig abwesende Einheiten bleiben wie bisher außen vor.
+Ein Faktor von 0 deaktiviert die Zusatzpunkte der betreffenden Einheit.
+Die Änderung betrifft auch die Gesamtnote bei bereits gespeicherten Einträgen.
+Vorhandene Daten werden nicht geändert oder gelöscht. Die bisherige
+Rubrik-/Checklistengewichtung und der Notenschlüssel bleiben erhalten.
+
+Installation
+- Backup exportieren.
+- ZIP entpacken; alle enthaltenen Dateien im bestehenden GitHub-Repository
+  ersetzen und committen. Nach Aktualisierung Version 8.0.21 kontrollieren.
+- Kein erneutes Veröffentlichen des OneDrive-Datenbestands erforderlich.
+
+Geprüft mit simulierten Tests: Einzelanzeige, direkte Plus-/Minus-Speicherung,
+Einheiten ohne Zahlenbewertung, Checklistengewichtung, Faktoren, Abwesenheit,
+Notenvorschlag, Navigation, bisherige Foto- und Synchronisierungslogik.
+Keine Prüfung auf einem realen Mobilgerät oder mit echten OneDrive-Daten.
