@@ -1,0 +1,49 @@
+HTL Praxis – 8.0.24
+===================
+
+Laufzettel im Originalformular
+- In der Gruppenansicht direkt "Laufzettel / PDF" öffnen.
+- Auch im Gruppenwechsel-Dialog kann der Laufzettel für den gespeicherten
+  Unterrichtsabschnitt oder das ganze Semester erstellt werden.
+- Die erste Seite der bereitgestellten Schülergruppenlisten-Vorlage ist
+  unverändert als leeres Vektorformular hinterlegt. Beispielnamen, Klasse,
+  Lehrernamen, Semester und Schuljahr wurden entfernt. Die drei übrigen
+  Seiten der PDF sind nicht in der App enthalten.
+- Das A4-Querformat mit 24 Doppelspalten, 9 Schülerzeilen, Übung / EH,
+  Produktiv / EH, senkrechten Arbeitsbeschreibungen sowie Note/Fehlst.
+  bleibt erhalten. Bei mehr Schülern/Einheiten entstehen Fortsetzungsblätter.
+- Lehrerüberschrift, Schulwoche, Datum, Schülernamen, Anwesenheitshaken,
+  Fehlstunden je Einheit und Arbeitsbeschreibung werden automatisch aus
+  der ausgewählten Gruppe und dem Zeitraum befüllt. Unbekannte Anwesenheiten
+  bleiben frei. Ganztägig abwesende Zellen sind grau schraffiert.
+- Gespeicherte Gruppenwechsel erhalten ihre MA-Spalte (eingekreiste Note).
+  Manuell gespeicherte Noten haben Vorrang. Sofern aktiviert, ergänzt die
+  App für den restlichen Abschnitt die Note gemäß aktuellem Notenschlüssel.
+- Das rechte Fehlstundenfeld enthält die erfassten Semesterfehlstunden
+  bis zum ausgewählten Enddatum. Die Semesternote ist optional (Vorschlag,
+  keine verbindlich festgelegte Endnote); Jahresfelder bleiben leer.
+- Dokumentierte Wandertage / Unterrichtsausfälle erscheinen, soweit
+  zuordenbar, schraffiert und werden nicht als Fehlstunden gewertet.
+- Klassenlehrer, Klassenvorstand und Beginn des 2. Semesters können einmal
+  je Klasse hinterlegt werden. Der Semesterbeginn ist ein änderbarer
+  Vorschlag (15. Februar), kein automatisch ermittelter amtlicher Termin.
+- Übung/Produktiv-EH können bei den Einheiten im Laufzettel-Dialog hinterlegt
+  werden; ohne Eingabe bleiben diese Felder leer. Keine Schätzung der
+  Stundenzuordnung. Namensaufteilung kann im Dialog korrigiert werden.
+- Das Originalraster bleibt auch ohne Daten erhalten. Druck erfolgt aus
+  der PDF-Ansicht. Bei Druckern mit größeren unbedruckbaren Rändern bitte
+  "An Seite anpassen" wählen.
+
+Installation
+- Sicherung exportieren, ZIP entpacken und alle enthaltenen Dateien im
+  bestehenden GitHub-Repository ersetzen bzw. hinzufügen und committen.
+- Insbesondere laufzettel-template824.js und laufzettel824.js hochladen.
+- Desktop und Mobilgerät aktualisieren; Version 8.0.24 kontrollieren.
+- Bestehende Daten und Synchronisationsformat bleiben erhalten.
+
+Geprüft mit Testdaten: Originalformat, Namen, Lehrerblöcke, MA-Noten
+einschließlich manueller Noten, individuelle Fehlstunden, Wandertag,
+unbekannte Anwesenheit, Semesterwerte, Übung/Produktiv-EH und
+Fortsetzungsblätter. Ergebnisse gerendert und visuell kontrolliert.
+Regressionsprüfungen für Noten, Zusatzpunkte, Fotos und Sync erfolgreich.
+Kein Realgerätetest mit dem tatsächlichen Datenbestand.

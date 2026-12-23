@@ -320,3 +320,13 @@ dialog.lottery-dialog:fullscreen{width:100vw;max-width:none;height:100dvh;max-he
 .report-attendance-hours822{display:block;font-variant-numeric:tabular-nums;font-weight:600}.report-attendance822 small,.report-table td.report-absent822 small{display:block;font-size:.8em;line-height:1.15}
 .report-attendance-wrap822{margin:8px 0 12px}.report-attendance-legend822 .report-absent822{display:inline-block;padding:3px 6px;border:1px solid #bcbcbc;border-radius:4px}
 @media print{.report-attendance822 td,.report-attendance822 th{min-width:0!important;overflow-wrap:anywhere}.report-attendance-wrap822{break-inside:avoid-page}.report-absent822,.report-page .report-table tr.report-absent822>td,.report-page .report-table td.report-absent822{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+
+/* Einstellbarer Notenschlüssel */
+.report-grade-scale823 {grid-template-columns:repeat(auto-fit,minmax(115px,1fr)); margin:12px 0;}
+.report-grade-scale823 label {padding:8px 10px;border:1px solid #d5dfe6;border-radius:8px;background:#f6f9fa;min-width:0;}
+.report-grade-scale823 input {max-width:none;width:100%;min-width:0;box-sizing:border-box;}
+#gradeError:not(:empty),#reportExportStatus823:not(:empty) {padding:8px 10px;background:#edf5fa;border-radius:6px;}
+
+#laufUnits824 input[type=number]{min-width:65px;width:90px;max-width:100%;box-sizing:border-box}
+[data-lauf-person824] input{width:100%;min-width:105px;box-sizing:border-box}
+#laufStatus824:not(:empty){background:#edf5fa;padding:9px 10px;border-radius:6px}

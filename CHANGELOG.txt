@@ -1,3 +1,15 @@
+8.0.24 - 22.12.2026
+- Laufzettel im exakt hinterlegten Originalformular A4 quer (24 Doppelspalten, 9 Schülerzeilen); Fortsetzungsblätter bei Überlauf.
+- Automatische Lehrpersonen, Namen, Schulwochen, Daten, Anwesenheit, Fehlstunden, Arbeitsbeschreibungen und MA-Noten.
+- Klassenlehrer, Klassenvorstand, Semestergrenze und Übung/Produktiv-EH einstellbar. Original-Beispieldaten entfernt.
+- Direkter PDF-Laufzettel je Gruppe und je gespeicherten Gruppenwechsel; bestehende Bewertungsdaten unverändert.
+
+8.0.23 - 22.12.2026
+- Vollständige PDF-ZIP-Ablage: ein PDF pro Schüler und eine Gesamtübersicht; keine vereinfachten Textberichte mehr.
+- Einheitliche PDF-Erzeugung für Einzelausgabe, Druck und ZIP; Fotos, Tabellen, Tag-Auswertung, Zusatzpunkte und Fehlstunden inkl. Schraffur.
+- Je Klasse einstellbare Schwellenwerte für alle Ganz- und Zwischennoten. Bestehende automatische Grenzen als Vorschlag.
+- Kein neues Bewertungsdatenformat; Notenschlüssel werden mit dem bestehenden OneDrive-Datenbestand abgeglichen.
+
 8.0.22 - 22.12.2026
 - Zwischennoten (1-, 2+, 2-, 3+, 3-, 4+, 4-, 5+) automatisch aus bestehendem Notenschlüssel; Ganznotengrenzen unverändert.
 - Bewertungsberichte: Fehlstunden je Tag (UE), Tagesübersicht je Gruppe, ganztägige Abwesenheit grau schraffiert.

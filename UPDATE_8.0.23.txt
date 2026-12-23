@@ -1,0 +1,52 @@
+HTL Praxis – 8.0.23
+===================
+
+Vollständige PDF-Ablage
+- Gruppenauswertung: "PDF-Ablage (vollständig, ZIP)" erstellt ein
+  vollständiges PDF je ausgewähltem Schüler und 00_Gesamtuebersicht.pdf.
+- Jeder Einzelbericht enthält den gleichen vollständigen Inhalt und
+  das gleiche Seitenlayout wie "Einzel-PDF speichern" für diesen Schüler.
+  "Drucken / PDF" öffnet das erzeugte PDF in der PDF-Ansicht (bzw. lädt
+  es herunter, falls kein Fenster geöffnet werden kann).
+- Schule, Lehrperson, Profil-/Bewertungs-/Werkstückfotos, Bewertungs- und
+  Tag-Tabellen, runde Zusatzpunkt-Symbole, Noten, Notizen und Fehlstunden
+  sind enthalten. Ganztägig abwesende Einheiten sind grau schraffiert.
+- Notizen sind standardmäßig aktiviert; die Optionen für Gewichtungen
+  und Unterrichtsunterlagen können weiterhin angepasst werden.
+- Die PDF-Dateien entstehen lokal im Browser. Originale PDF-Dateien
+  aus Bewertungsdokumenten werden mit Dateinamen vermerkt, nicht in
+  das Druckdokument eingebettet. Verknüpfte Unterrichtsunterlagen können
+  optional als Seitenminiaturen angehängt werden (OneDrive-Zugriff nötig).
+- Das PDF-Layout ist neu, damit Einzelausgabe, Druck und ZIP exakt dieselbe
+  Darstellung verwenden. Zeichen außerhalb der PDF-Standardschriften
+  können angenähert werden; der Bericht vermerkt dies.
+
+Notenschlüssel
+- Gruppenauswertung / PDF öffnen und Klasse auswählen.
+- Unter "Notenschlüssel · Ganz- und Zwischennoten" die Mindestpunkte
+  für 1, 1-, 2+, 2, 2-, 3+, 3, 3-, 4+, 4, 4-, 5+ festlegen.
+  Note 5 gilt unterhalb der Mindestpunkte für 5+.
+- Grenzen müssen zwischen 0 und 10 liegen und absteigend sein.
+  Gleiche Grenzen überspringen eine Zwischenstufe.
+- "Notenschlüssel speichern" übernimmt die Werte für diese Klasse.
+  "Zwischennoten automatisch vorschlagen" berechnet die bisherigen
+  automatischen Drittel-Grenzen aus den Ganznotengrenzen.
+- Die gespeicherten Werte gelten für Schülerdetail, Gruppen-/
+  Schülerberichte, PDF und Laufblatt-Vorschlag. Sie werden über den
+  vorhandenen OneDrive-Abgleich mitgeführt. Keine Änderung gespeicherter
+  Bewertungen oder bereits manuell festgelegter Laufblattnoten.
+
+Installation
+- Backup exportieren.
+- ZIP entpacken; alle enthaltenen Dateien in bestehendem GitHub-Repository
+  ersetzen bzw. neu hinzufügen und committen. Auch die neuen Dateien
+  pdf-lib-bundle.js und report-pdf823.js hochladen.
+- Desktop und Mobilgerät aktualisieren und Version 8.0.23 kontrollieren.
+- Kein neuer Upload des gesamten OneDrive-Datenbestands erforderlich.
+
+Geprüft mit Testdaten: individuelle Notengrenzen und Grenzfälle,
+Schülerberichte mit Fotos, Plus/Minus, Notizen, Schraffur, Tagesfehlstunden,
+A4 Hoch-/Querformat, ZIP mit mehreren Schülern und gleichen Namen,
+PDF-Texte und pixelgleiche gerenderte Seiten bei Einzel- und ZIP-Ausgabe;
+vorhandene Regressionsprüfungen für Bewertung, Fotos und Sync.
+Kein Realgerätetest mit dem persönlichen Datenbestand.
