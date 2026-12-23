@@ -71,6 +71,13 @@ function gradeAggregate821(details){
  const baseAverage=weightSum?baseWeightedPoints/weightSum:null;
  return {points,bonus,baseAverage,weightSum,assessed,average:baseAverage==null?null:clampAssessment821(baseAverage+bonus,baseAverage)};
 }
+// A single assessment pipeline for the selected set of units. No saved grade snapshots.
+function assessmentForUnits825(c,s,units){
+ const weights={...classWeights(c.id)},seen=new Set(),rows=[];
+ for(const u of units){if(!u?.id||seen.has(u.id))continue;seen.add(u.id);const r=getRecord(s.id,u.id,false),d=scoreDetail(r,weights,u.id);rows.push({u,r,d});}
+ const grade=gradeAggregate821(rows.map(row=>row.d));
+ return {weights,rows,grade,note:gradeFor(c.id,grade.average)};
+}
 // Attendance is based on the selected units. Other groups without a student record
 // are not attendance obligations; historical records from another group remain visible.
 function reportAttendance822(c,s,u,r){
@@ -119,7 +126,7 @@ function reportBindPhotoClicks(root){root.querySelectorAll('.report-photo-thumb'
  img.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}});
 });}
 function collectReport823(people,unitsFor,materialUnits,options){
- const details=people.map(s=>{const c=cls(s.classId),weights={...classWeights(c.id)},rows=unitsFor(s).map(u=>{const r=getRecord(s.id,u.id,false),d=scoreDetail(r,weights,u.id);return {u,r,d,week:schoolWeek(u.date),note:gradeFor(c.id,d?.average),attendance:reportAttendance822(c,s,u,r)}}),grade=gradeAggregate821(rows.map(x=>x.d)),days=reportAttendanceDays822(c,s,rows),missed=days.reduce((a,x)=>a+(x.hours||0),0);return {s,c,weights,rows,days,grade,missed,sumPoints:grade.points,avg:grade.average,note:gradeFor(c.id,grade.average),assessed:grade.assessed,tags:[...collectTagReport823(rows)]}});
+ const details=people.map(s=>{const c=cls(s.classId),assessment=assessmentForUnits825(c,s,unitsFor(s)),{weights,grade}=assessment,rows=assessment.rows.map(({u,r,d})=>({u,r,d,week:schoolWeek(u.date),note:gradeFor(c.id,d?.average),attendance:reportAttendance822(c,s,u,r)})),days=reportAttendanceDays822(c,s,rows),missed=days.reduce((a,x)=>a+(x.hours||0),0);return {s,c,weights,rows,days,grade,missed,sumPoints:grade.points,avg:grade.average,note:assessment.note,assessed:grade.assessed,tags:[...collectTagReport823(rows)]}});
  const materials=materialUnits.flatMap(u=>{const links=(state.unitLinks?.[u.id]||[]).concat((state.unitMaterials?.[u.id]||[]).filter(l=>!(state.unitLinks?.[u.id]||[]).some(x=>x.docId===l.docId)));return links.map(l=>({u,doc:(state.library||[]).find(d=>d.id===(l.docId||l.libraryId)),pages:l.pages||''})).filter(l=>l.doc)});
  return reportSubset823({details,materials,options,unitCount:materialUnits.length,year:currentYear()?.label||'',date:new Date().toLocaleDateString('de-AT'),schoolLogo:state.settings.schoolLogo,schoolName:state.settings.schoolName,teacherName:state.settings.teacherName},details);
 }
