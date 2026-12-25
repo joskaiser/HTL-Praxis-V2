@@ -330,3 +330,36 @@ dialog.lottery-dialog:fullscreen{width:100vw;max-width:none;height:100dvh;max-he
 #laufUnits824 input[type=number]{min-width:65px;width:90px;max-width:100%;box-sizing:border-box}
 [data-lauf-person824] input{width:100%;min-width:105px;box-sizing:border-box}
 #laufStatus824:not(:empty){background:#edf5fa;padding:9px 10px;border-radius:6px}
+
+/* V8.0.25 full-year agenda */
+.sc825-control{display:grid;gap:14px}
+.sc825-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sc825-stats>div{background:#edf3f7;border:1px solid #d6e1e9;border-radius:10px;padding:12px;display:grid;gap:4px;color:#29485b}
+.sc825-stats span{font-size:.8rem;color:#486477}.sc825-stats strong{font-size:clamp(1.05rem,2vw,1.55rem);white-space:nowrap}
+.sc825-filters{display:flex;flex-wrap:wrap;align-items:end;gap:10px}.sc825-filters>label:not(.inline-check){display:grid;gap:4px;flex:1;min-width:130px}.sc825-filters>label.inline-check{align-self:center;white-space:normal}.sc825-filters select{max-width:100%;width:100%}
+.sc825-legend{display:flex;flex-wrap:wrap;gap:5px}.sc825-months{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px}.sc825-month{min-width:0;padding:0;overflow:hidden;scroll-margin-top:100px}.sc825-month h3{margin:0;padding:12px 14px;background:#233747;color:white;font-size:1.04rem}
+.sc825-day{display:grid;grid-template-columns:77px 61px minmax(0,1fr) 30px;align-items:start;gap:6px;min-height:37px;padding:6px 8px;border-bottom:1px solid #e8edf0;scroll-margin-top:100px}.sc825-day:last-child{border-bottom:0}
+.sc825-date{display:flex;flex-direction:column;gap:2px;font-size:.81rem;padding-top:3px;white-space:nowrap}.sc825-weeks{display:grid;gap:2px;font-size:.67rem;color:#657581;padding-top:2px;white-space:nowrap}.sc825-now{font-size:.7rem;font-weight:bold;color:#17694f}.sc825-items{display:flex;flex-wrap:wrap;gap:4px;min-width:0;align-items:center}.sc825-empty{font-size:.8rem;color:#b1bac1}.sc825-weekend{background:#f3f5f6}.sc825-free{background:#f9f4e9}.sc825-today{background:#e2f4ea;box-shadow:inset 4px 0 #208354}
+.sc825-chip{display:inline-flex;flex-direction:column;gap:2px;text-align:left;white-space:normal;overflow-wrap:anywhere;max-width:100%;min-width:0;padding:5px 7px;border-radius:6px;border:1px solid transparent;font-size:.74rem;line-height:1.25;color:#253746}
+button.sc825-chip{cursor:pointer}button.sc825-chip:hover,button.sc825-chip:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+.sc825-event-title{font-weight:650}.sc825-event-detail{font-size:.68rem;opacity:.85}
+.sc825-holiday{background:#f9eac8;border-color:#e5cb8e;color:#76530a}.sc825-school{background:#e0e9f1;border-color:#c3d6e4;color:#244a68}.sc825-event{background:#e3ddf2;border-color:#cdc2e4;color:#59417b}.sc825-transition{background:#fce0d4;border-color:#efbca4;color:#92411e}.sc825-unit{background:#dcebf7;border-color:#bdd7eb;color:#244f76}.sc825-check{background:#dfefdf;border-color:#bedbbc;color:#315d3b}.sc825-info{background:#eae5f2;border-color:#d6cee2;color:#604875}
+.sc825-add{width:28px;height:28px;display:grid;place-items:center;min-width:0;padding:0;border:1px solid #cbd6dc;background:#fff;border-radius:6px;color:#32576a;font-size:1.1rem;cursor:pointer}.sc825-sources summary{cursor:pointer;font-weight:600;font-size:.86rem}
+@media(max-width:1180px){.sc825-months{grid-template-columns:1fr}}
+@media(max-width:600px){.sc825-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.sc825-filters>label:not(.inline-check){min-width:42%}.sc825-day{grid-template-columns:68px 48px minmax(0,1fr) 28px;padding:5px;gap:4px}.sc825-chip{font-size:.75rem;max-width:100%}.sc825-event-detail{font-size:.69rem}.sc825-add{width:27px;height:28px}.sc825-stats strong{font-size:1.15rem}}
+@media print{.sc825-control .sc825-filters,.sc825-control .sc825-sources,.sc825-add{display:none!important}.sc825-months{display:block}.sc825-month{break-inside:auto;margin:8px 0}.sc825-month h3{break-after:avoid}.sc825-day{break-inside:avoid;grid-template-columns:90px 70px 1fr}.sc825-chip,.sc825-today,.sc825-free,.sc825-month h3{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+
+.sc825-print-title{display:none}.sc825-day .sc825-add{min-height:0}.sc825-months button.sc825-chip{min-height:0}.sc825-months{min-width:0}
+@media print{.sc825-print-title{display:block}.sc825-month{overflow:visible!important;page-break-inside:auto!important}.sc825-control{break-inside:avoid}.sc825-stats>div{padding:5px}}
+
+/* V8.0.26 – Untergruppen, gemeinsame Unterrichtsgruppe */
+.subgroup826-overview{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;max-width:100%}
+.subgroup826-plan{font-size:.77rem;font-weight:650;color:#42576a}
+.subgroup826-badge{display:inline-flex;align-items:center;gap:3px;background:#dcebf7;color:#244f76;border:1px solid #bdd7eb;border-radius:20px;padding:4px 9px;font-size:.74rem;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+.subgroup826-unassigned{background:#f9eac8;border-color:#e5cb8e;color:#76530a}
+.subgroup826-student-name{min-width:0;display:flex;flex-direction:column;gap:3px}.subgroup826-person-label{color:#315f81;font-size:.68rem;line-height:1.2;font-weight:650;overflow-wrap:anywhere;white-space:normal}
+.subgroup826-settings{display:grid;gap:9px}.subgroup826-settings h3,.subgroup826-export h3{margin:3px 0 6px}
+.subgroup826-edit{display:grid;grid-template-columns:minmax(0,1fr) max-content max-content;gap:8px;align-items:center;margin:5px 0}.subgroup826-edit input{width:100%;min-width:0}.subgroup826-count{font-size:.78rem;color:#526675;white-space:nowrap}
+.subgroup826-roster{display:grid;gap:5px}.subgroup826-student{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,1fr);gap:10px;align-items:center;background:#f4f7f9;border:1px solid #e4eaee;padding:7px 9px;border-radius:7px;font-size:.88rem}
+.subgroup826-student span{overflow-wrap:anywhere}.subgroup826-student select{width:100%;min-width:0}.subgroup826-export{padding:10px}
+@media(max-width:600px){.subgroup826-edit{grid-template-columns:minmax(0,1fr) max-content}.subgroup826-edit button{grid-column:2;grid-row:2}.subgroup826-student{grid-template-columns:minmax(0,1fr) minmax(110px,1fr);gap:6px;padding:6px}.subgroup826-settings .toolbar .btn{min-width:0;white-space:normal}.subgroup826-overview{gap:4px}}

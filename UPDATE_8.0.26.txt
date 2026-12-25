@@ -1,0 +1,29 @@
+HTL Praxis 8.0.26 — 25.12.2026
+
+INSTALLATION
+Alle ZIP-Dateien entpacken und im bestehenden GitHub-Verzeichnis ersetzen bzw. hinzufügen.
+Commit ausführen, GitHub Pages Veröffentlichung abwarten, Anwendung aktualisieren.
+Version 8.0.26 kontrollieren. Bestehende Browserdaten nicht löschen.
+
+UNTERGRUPPEN
+Gruppe > Gruppeneinstellungen > Untergruppen.
+Eine benannte Einteilung anlegen, Untergruppen benennen und die Schüler zuordnen.
+Mehrere Einteilungen für unterschiedliche Ausbildungsblöcke sind möglich.
+Im Gruppenwechsel kann eine Einteilung dem jeweiligen Abschnitt zugeordnet werden.
+Die Schüler bleiben Mitglieder der ursprünglichen Unterrichtsgruppe. Einheiten,
+Anwesenheit, Bewertungen, Fotos und Notizen werden nicht dupliziert oder verschoben.
+
+LAUFZETTEL
+Gesamtgruppe, eine einzelne Untergruppe oder alle Untergruppen wählen.
+Bei allen Untergruppen erhält jede Untergruppe eigene Laufzettelseiten im
+bestehenden A4-Querformat; nicht zugeordnete Schüler kommen auf ein eigenes Blatt.
+Die PDF-Ausgabe enthält alle ausgewählten Seiten; ZIP ermöglicht getrennte PDFs.
+Die bestehenden Notenberechnungen und Tagesdaten bleiben erhalten.
+"Fehlstunden summieren" ist zunächst deaktiviert: Tageswerte und Schraffuren
+bleiben sichtbar, die Summenspalten bleiben leer. Bei Aktivierung wird die
+Fehlstundensumme eingetragen. Die gewählte Einstellung wird je Klasse gespeichert.
+
+DATEN
+Keine Änderung des Datenbankschemas oder des Microsoft-Anmeldeverfahrens.
+Untergruppeneinteilungen werden in den bestehenden Gruppendaten gespeichert.
+Die Versionsaktualisierung und OneDrive-Funktionen bleiben erhalten.

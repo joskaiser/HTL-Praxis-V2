@@ -1,3 +1,15 @@
+8.0.26 - 25.12.2026
+- Benannte Untergruppeneinteilungen je Unterrichtsgruppe und Ausbildungsblock; bestehende Schülerdaten bleiben unverändert.
+- Laufzettel: Gesamtgruppe, einzelne Untergruppe oder mehrere getrennte Blätter inklusive ZIP-Ablage. Nicht zugeordnete Schüler separat.
+- Fehlstundensumme optional je Klasse (standardmäßig deaktiviert); Tageswerte und Schraffuren unverändert.
+- Kein Wechsel des Datenbankschemas oder des Microsoft-Anmeldeverfahrens.
+
+8.0.25 - 23.12.2026
+- Laufzettel: MA- und Semesternoten aus derselben aktuellen Berechnung wie die Schülerauswertung. Gespeicherte Noten nur auf ausdrückliche Auswahl; Vorschau mit Abschnitt, Semester und allen Gruppeneinheiten.
+- Schulkalender als vollständige Jahresübersicht: Tage, KW, SW, Ferien, Gruppenwechsel, Blöcke, Einheiten, Supplierungen, Termine, Checklisten, Aufgaben und Informationen. Filter, direkte Links, Druck und Wochenansicht.
+- Amtliche Referenzferien und schulfreie Tage für Oberösterreich 2026/27; optional in die Blockplanung übernehmen. Keine bestehenden Einheiten automatisch ändern.
+- Schulwochenberechnung unabhängig von Zeitumstellung. Keine Änderungen an der Microsoft-Anmeldung oder am OneDrive-Übertragungsformat.
+
 8.0.24 - 22.12.2026
 - Laufzettel im exakt hinterlegten Originalformular A4 quer (24 Doppelspalten, 9 Schülerzeilen); Fortsetzungsblätter bei Überlauf.
 - Automatische Lehrpersonen, Namen, Schulwochen, Daten, Anwesenheit, Fehlstunden, Arbeitsbeschreibungen und MA-Noten.

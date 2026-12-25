@@ -1,0 +1,30 @@
+HTL Praxis 8.0.25 — 23.12.2026
+
+INSTALLATION
+Alle ZIP-Dateien entpacken und im bestehenden GitHub-Verzeichnis ersetzen bzw. hinzufügen.
+Commit ausführen, GitHub Pages Veröffentlichung abwarten, Anwendung aktualisieren.
+Version 8.0.25 in der Anwendung kontrollieren. Keine Browserdaten löschen.
+
+NOTEN
+Der Laufzettel berechnet MA- und Semesternoten live mit derselben Funktion wie die
+Schülerauswertung. Gleiche Unterrichtseinheiten ergeben dieselbe Note, einschließlich
+Gewichtungen, Zwischennoten und Zusatzpunkten. Ein MA-Abschnitt kann vom gesamten
+Semester oder allen Gruppeneinheiten abweichen; die Notenvorschau zeigt alle Werte.
+Früher gespeicherte MA-Noten bleiben erhalten und können ausdrücklich aktiviert werden.
+Beim Gruppenwechsel lässt sich eine manuelle Note wählen, ansonsten gilt Automatik.
+
+SCHULKALENDER
+Im linken Menü unter Schuljahr > Schulkalender erscheint das vollständige Jahr.
+Klasse/Gruppe und Termintyp filtern, zum Monat oder zu heute springen.
+Termin über + beim gewünschten Datum anlegen. Wochenplanung ist weiterhin erreichbar.
+Termine, Gruppenwechsel, Einheiten, Aufgaben und Checklisten öffnen per Klick.
+Ferien und schulfreie Tage OÖ 2026/27 werden als amtliche Referenz angezeigt.
+Optional über „Amtliche Termine in den Schulkalender übernehmen“ als Schultermine
+speichern, damit die Blockgenerierung sie berücksichtigt. Keine automatische Löschung
+oder Änderung bereits geplanter Einheiten. Schulautonome Termine separat ergänzen.
+Amtliche Quellen: https://www.bmb.gv.at/Themen/schule/schulpraxis/termine/ferientermine_26_27.html
+https://www.bmb.gv.at/Themen/schule/schulpraxis/termine/feiertage.html
+
+DATEN
+Keine Änderung des Datenbankschemas oder der OneDrive-Anmeldung. Die bisherigen
+Sync-Funktionen und die 30-Minuten-Automatik bleiben unverändert.
