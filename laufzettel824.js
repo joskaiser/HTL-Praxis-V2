@@ -127,6 +127,10 @@ async function makeLaufzettel824(modelOrModels){
  }
  }
  for(const draw of delayed)await draw();
+ // Shift the complete finished form (including the original template and Unicode images)
+ // by 5 mm. A4 landscape and all original column widths remain unchanged.
+ const leftMargin=5*72/25.4;
+ for(const sheet of doc.getPages())sheet.translateContent(leftMargin,0);
  const first=models[0];doc.setTitle('Laufzettel – '+first.classCode+' / '+(models.length>1?(first.parentGroupName||first.groupName)+' / Untergruppen':first.groupName));doc.setProducer('HTL Praxis');return doc.save();
 }
 let laufzettelBusy824=false;

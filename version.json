@@ -1,6 +1,6 @@
 {
-  "version": "8.0.26",
+  "version": "8.0.27",
   "dataSchema": 4,
   "released": "2026-12-25",
-  "notes": "Untergruppen je Ausbildungsblock, getrennte Laufzettel und optionale Fehlstundensumme"
+  "notes": "Laufzettel mit 5 mm linkem Rand und Navigation zur vorherigen oder nächsten Unterrichtseinheit"
 }

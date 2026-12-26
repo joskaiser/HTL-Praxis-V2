@@ -1,3 +1,8 @@
+8.0.27 - 25.12.2026
+- Laufzettel: vollständiges Originalformular und alle Inhalte um 5 mm nach rechts verschoben; A4-Querformat und Spalten bleiben unverändert. Gilt auch für Untergruppen, ZIP und Fortsetzungsseiten.
+- Unterrichtsansicht: fest sichtbare Navigation am unteren Rand zur vorherigen bzw. nächsten Einheit innerhalb der Gruppe, mit Datum, Schulwoche und Position. Archivierte Einheiten werden übersprungen.
+- Bestehende Daten und Synchronisierung unverändert.
+
 8.0.26 - 25.12.2026
 - Benannte Untergruppeneinteilungen je Unterrichtsgruppe und Ausbildungsblock; bestehende Schülerdaten bleiben unverändert.
 - Laufzettel: Gesamtgruppe, einzelne Untergruppe oder mehrere getrennte Blätter inklusive ZIP-Ablage. Nicht zugeordnete Schüler separat.

@@ -1,0 +1,23 @@
+HTL Praxis 8.0.27 — 25.12.2026
+
+INSTALLATION
+ZIP entpacken; alle Dateien im bestehenden GitHub-Verzeichnis ersetzen bzw.
+hinzufügen. Commit ausführen, GitHub Pages Veröffentlichung abwarten, App
+aktualisieren und Version 8.0.27 kontrollieren. Browserdaten nicht löschen.
+
+LAUFZETTEL
+Das vollständige A4-Querformat-Formular wurde 5 mm nach rechts verschoben.
+Der linke Druckrand gilt für alle Laufzettel, Untergruppen und Folgeseiten,
+einschließlich ZIP-Ausgabe. Keine Änderung von Schrift- und Spaltengrößen.
+Bei der Druckausgabe im PDF-Programm tatsächliche Größe / 100 % auswählen.
+
+UNTERRICHTSANSICHT
+Die fest sichtbare Leiste am unteren Rand enthält Vorherige Einheit und
+Nächste Einheit sowie Schulwoche, Datum und Position innerhalb der Gruppe.
+Die Navigation folgt der chronologischen Reihenfolge der nicht archivierten
+Unterrichtseinheiten. Am Anfang bzw. Ende ist die entsprechende Taste
+deaktiviert. Das bisherige Auswahlfeld bleibt erhalten.
+
+DATEN
+Keine Änderung von Datenbankschema, Bewerten, OneDrive-Anmeldung oder
+Synchronisierungsverfahren.

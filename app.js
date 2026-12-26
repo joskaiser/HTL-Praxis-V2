@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION='8.0.26';
+const APP_VERSION='8.0.27';
 const DATA_SCHEMA_VERSION=4;
 const DB_NAME='htl-praxis-db';
 const DB_STORE='app';
@@ -126,11 +126,38 @@ function renderClass(cid){const c=cls(cid);if(!c)return;
  document.getElementById('addGroup').onclick=()=>addGroupDialog(cid);document.getElementById('addStudent').onclick=()=>addStudentDialog(cid);document.getElementById('batchPhotos').onclick=()=>batchPhotoDialog(cid);document.getElementById('curriculumBtn').onclick=()=>{route={type:'curriculum',classId:cid};render()};document.getElementById('scheduleBtn').onclick=()=>scheduleDialog(cid);
  view.querySelectorAll('[data-g]').forEach(x=>x.onclick=()=>{route={type:'group',classId:cid,groupId:x.dataset.g};render()});bindStudentLinks();bindRatings();
 }
+// V8.0.27: chronological navigation within the active teaching group.
+function unitNeighbours827(cid,gid,unitId){
+ const units=classUnits(cid,gid),i=units.findIndex(u=>u.id===unitId);
+ return {previous:i>0?units[i-1]:null,next:i>=0&&i<units.length-1?units[i+1]:null,index:i+1,total:units.length};
+}
+function unitNavigation827(cid,gid,u){
+ if(!u)return '';
+ const n=unitNeighbours827(cid,gid,u.id),label=x=>x?fmtDate(x.date)+' · '+(x.topic||'Einheit'):'';
+ return `<div class="student-navigation-spacer821"><nav class="student-navigation821 unit-navigation827" aria-label="Unterrichtseinheit der Gruppe wechseln"><button class="btn secondary" type="button" id="previousUnit827" ${n.previous?'':'disabled'} title="${escapeHtml(label(n.previous)||'Erste Einheit')}">← Vorherige Einheit</button><div class="student-navigation-name821"><b>SW ${schoolWeek(u.date)} · ${fmtDate(u.date)}</b><small>Einheit ${n.index} / ${n.total}</small></div><button class="btn" type="button" id="nextUnit827" ${n.next?'':'disabled'} title="${escapeHtml(label(n.next)||'Letzte Einheit')}">Nächste Einheit →</button></nav></div>`;
+}
+function unitRoute827(cid,gid,unitId,direction){
+ const n=unitNeighbours827(cid,gid,unitId),target=direction<0?n.previous:n.next;
+ return target?{type:'group',classId:cid,groupId:gid,unitId:target.id}:null;
+}
+function bindUnitNavigation827(cid,gid,unitId){
+ const go=direction=>{
+  const next=unitRoute827(cid,gid,unitId,direction);if(!next)return;
+  // Commit pending attendance input before switching to another unit.
+  document.activeElement?.blur?.();route=next;render();
+ };
+ for(const [id,direction] of [['previousUnit827',-1],['nextUnit827',1]]){
+  const button=document.getElementById(id);if(!button)continue;
+  button.onpointerdown=e=>{if(e.pointerType==='mouse')e.preventDefault()};
+  button.onclick=()=>go(direction);
+ }
+}
 function renderGroup(cid,gid,unitId){const c=cls(cid),g=c?.groups.find(x=>x.id===gid);if(!c||!g)return;
  const units=classUnits(cid,gid),u=units.find(x=>x.id===unitId)||currentUnit(cid,gid);
- view.innerHTML=`<div class="view-header group-view-header"><div class="group-heading"><div class="group-title-row"><h2>${escapeHtml(c.code)} · ${escapeHtml(g.name)}</h2><button type="button" class="btn secondary" id="groupBlock">Blockeinstellungen</button></div><div class="sub">${groupStudents(cid,gid).length} Schüler · ${units.length} Einheiten</div>${subgroupOverview826(g,groupStudents(cid,gid))}</div><div class="toolbar"><button class="btn secondary" id="backClass">Klasse</button><button class="btn secondary" id="unitOverview">Einheitenübersicht</button><button class="btn" id="groupTransitions">Gruppenwechsel</button><button class="btn secondary" id="groupLaufzettel824">Laufzettel / PDF</button><button class="btn" id="addUnit">+ Einheit</button><button class="btn secondary" id="copyUnit">Einheit aus Gruppe kopieren</button></div></div><div class="section-card"><div class="unit-bar"><b>Einheit:</b><select id="unitSelect">${units.map(x=>`<option value="${x.id}" ${u&&x.id===u.id?'selected':''}>SW ${schoolWeek(x.date)} · ${fmtDate(x.date)} · ${escapeHtml(x.topic)}</option>`).join('')}</select><button class="btn secondary" id="editUnit" ${u?'':'disabled'}>Einheit bearbeiten</button><button class="btn secondary" id="deleteUnit" ${u?'':'disabled'}>Einheit löschen</button><button class="btn secondary" id="archivedUnits">Archiv (${state.units.filter(x=>x.groupId===gid&&x.archived).length})</button></div>${u?.showNotesInOverview&&u.notes?`<div class="notice" style="margin-top:12px;white-space:pre-wrap">${escapeHtml(u.notes)}</div>`:''}</div>${u?`<div class="section-card"><b>Unterrichtsstoff:</b> ${escapeHtml(u.topic||'Kein Stoff eingetragen')} <span class="pill" style="margin-left:8px">${unitAttendanceCount(cid,gid,u.id)}</span>${u.isSubstitution?'<span class="pill warn" style="margin-left:8px">Suppliereinheit</span>':''} <span class="small">· Lehrperson: ${escapeHtml(unitTeacherLabel(u))}</span>${(state.curriculum?.[cid]||[]).filter(i=>i.unitId===u.id).length?`<div class="small">Zugeordnete Stoffpunkte: ${(state.curriculum[cid]||[]).filter(i=>i.unitId===u.id).map(i=>escapeHtml(i.title)).join(' · ')}</div>`:''}</div>`:''}${transitionGroupNotice(cid,gid)}${studentTable(cid,gid,u?.id)}`;
+ if(route.type==='group'&&route.classId===cid&&route.groupId===gid)route.unitId=u?.id;
+ view.innerHTML=`<div class="view-header group-view-header"><div class="group-heading"><div class="group-title-row"><h2>${escapeHtml(c.code)} · ${escapeHtml(g.name)}</h2><button type="button" class="btn secondary" id="groupBlock">Blockeinstellungen</button></div><div class="sub">${groupStudents(cid,gid).length} Schüler · ${units.length} Einheiten</div>${subgroupOverview826(g,groupStudents(cid,gid))}</div><div class="toolbar"><button class="btn secondary" id="backClass">Klasse</button><button class="btn secondary" id="unitOverview">Einheitenübersicht</button><button class="btn" id="groupTransitions">Gruppenwechsel</button><button class="btn secondary" id="groupLaufzettel824">Laufzettel / PDF</button><button class="btn" id="addUnit">+ Einheit</button><button class="btn secondary" id="copyUnit">Einheit aus Gruppe kopieren</button></div></div><div class="section-card"><div class="unit-bar"><b>Einheit:</b><select id="unitSelect">${units.map(x=>`<option value="${x.id}" ${u&&x.id===u.id?'selected':''}>SW ${schoolWeek(x.date)} · ${fmtDate(x.date)} · ${escapeHtml(x.topic)}</option>`).join('')}</select><button class="btn secondary" id="editUnit" ${u?'':'disabled'}>Einheit bearbeiten</button><button class="btn secondary" id="deleteUnit" ${u?'':'disabled'}>Einheit löschen</button><button class="btn secondary" id="archivedUnits">Archiv (${state.units.filter(x=>x.groupId===gid&&x.archived).length})</button></div>${u?.showNotesInOverview&&u.notes?`<div class="notice" style="margin-top:12px;white-space:pre-wrap">${escapeHtml(u.notes)}</div>`:''}</div>${u?`<div class="section-card"><b>Unterrichtsstoff:</b> ${escapeHtml(u.topic||'Kein Stoff eingetragen')} <span class="pill" style="margin-left:8px">${unitAttendanceCount(cid,gid,u.id)}</span>${u.isSubstitution?'<span class="pill warn" style="margin-left:8px">Suppliereinheit</span>':''} <span class="small">· Lehrperson: ${escapeHtml(unitTeacherLabel(u))}</span>${(state.curriculum?.[cid]||[]).filter(i=>i.unitId===u.id).length?`<div class="small">Zugeordnete Stoffpunkte: ${(state.curriculum[cid]||[]).filter(i=>i.unitId===u.id).map(i=>escapeHtml(i.title)).join(' · ')}</div>`:''}</div>`:''}${transitionGroupNotice(cid,gid)}${studentTable(cid,gid,u?.id)}${unitNavigation827(cid,gid,u)}`;
  document.getElementById('backClass').onclick=()=>{route={type:'class',classId:cid};render()};document.getElementById('unitOverview').onclick=()=>{route={type:'unitOverview',classId:cid,groupId:gid};render()};document.getElementById('groupTransitions').onclick=()=>groupTransitionDialog(cid,gid);document.getElementById('groupLaufzettel824').onclick=()=>openGroupLaufzettel824(cid,gid);document.getElementById('groupBlock').onclick=()=>groupBlockDialog(cid,gid);document.getElementById('addUnit').onclick=()=>unitDialog(cid,null,gid);document.getElementById('copyUnit').onclick=()=>copyUnitDialog(cid,gid);document.getElementById('editUnit').onclick=()=>u&&unitDialog(cid,u.id,gid);document.getElementById('deleteUnit').onclick=()=>u&&deleteUnitDialog(cid,gid,u.id);document.getElementById('archivedUnits').onclick=()=>archivedUnitsDialog(cid,gid);
- document.getElementById('unitSelect').onchange=e=>{route.unitId=e.target.value;renderGroup(cid,gid,e.target.value)};bindStudentLinks();bindRatings();bindQuickAttendance(c,u);
+ document.getElementById('unitSelect').onchange=e=>{route.unitId=e.target.value;renderGroup(cid,gid,e.target.value)};bindUnitNavigation827(cid,gid,u?.id);bindStudentLinks();bindRatings();bindQuickAttendance(c,u);
 }
 function unitHasData(u){
  const records=Object.entries(state.records||{}).filter(([k,r])=>k.endsWith('::'+u.id)&&r&&(
