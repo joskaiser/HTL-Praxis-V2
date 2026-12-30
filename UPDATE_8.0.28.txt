@@ -1,0 +1,22 @@
+HTL Praxis 8.0.28 — 26.12.2026
+
+INSTALLATION
+ZIP entpacken; alle Dateien im bestehenden GitHub-Verzeichnis ersetzen bzw.
+hinzufügen. Commit ausführen, GitHub Pages Veröffentlichung abwarten, App
+aktualisieren und Version 8.0.28 kontrollieren. Browserdaten nicht löschen.
+Die nicht mehr verwendete alte Datei laufzettel-template824.js darf im
+GitHub-Verzeichnis verbleiben oder entfernt werden.
+
+LAUFZETTEL
+Das Formular wird als Vektor-PDF auf A4 quer (297 x 210 mm) erstellt.
+Heftrand oben 20 mm; Ränder links, rechts und unten jeweils 5 mm.
+Weißes Papier ohne zusätzlichen Blattrahmen. Tabellenrahmen dünn schwarz,
+Innenlinien schwarz, Tagestrennlinien kräftiger, MA-Spaltengrenzen rot.
+Ganztägige Abwesenheit und Unterrichtsausfall bleiben grau schraffiert.
+24 Doppelspalten, 9 Schülerzeilen, Untergruppen, Folgeseiten und ZIP-Ausgabe
+bleiben erhalten; das Raster ist an die neuen Randmaße angepasst.
+Für maßstabgerechten Ausdruck im PDF-Programm tatsächliche Größe / 100 %
+verwenden. Der Druckertreiber muss die angegebenen Ränder unterstützen.
+
+DATEN
+Keine Änderung von Datenbankschema, Notenberechnung oder OneDrive-Abgleich.

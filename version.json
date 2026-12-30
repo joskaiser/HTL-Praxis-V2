@@ -1,6 +1,6 @@
 {
-  "version": "8.0.27",
+  "version": "8.0.29",
   "dataSchema": 4,
-  "released": "2026-12-25",
-  "notes": "Laufzettel mit 5 mm linkem Rand und Navigation zur vorherigen oder nächsten Unterrichtseinheit"
+  "released": "2026-12-28",
+  "notes": "PAULIX BBPT: Unterrichtseinheiten und PDF-Unterlagen importieren"
 }

@@ -1,3 +1,10 @@
+8.0.29 (28.12.2026) – PAULIX BBPT Unterrichtseinheiten und PDF-Unterlagen importieren.
+
+8.0.28 - 26.12.2026
+- Laufzettel neu als direkt gezeichnete Vektor-PDF: A4 quer (297 × 210 mm), oben 20 mm Heftrand, links/rechts/unten 5 mm. Weißes Papier ohne Blattrahmen.
+- Dünner schwarzer Tabellenrahmen, feine schwarze Innenlinien, stärkere schwarze Tagestrennlinien und rote MA-Spaltengrenzen. Grauschraffur für Abwesenheit und Unterrichtsausfall bleibt.
+- Bestehende 24 Doppelspalten/9 Schülerzeilen, Untergruppen, Folgeseiten, optionale Summen und Datenberechnung unverändert. Alte PDF-Vorlage wird nicht mehr geladen.
+
 8.0.27 - 25.12.2026
 - Laufzettel: vollständiges Originalformular und alle Inhalte um 5 mm nach rechts verschoben; A4-Querformat und Spalten bleiben unverändert. Gilt auch für Untergruppen, ZIP und Fortsetzungsseiten.
 - Unterrichtsansicht: fest sichtbare Navigation am unteren Rand zur vorherigen bzw. nächsten Einheit innerhalb der Gruppe, mit Datum, Schulwoche und Position. Archivierte Einheiten werden übersprungen.

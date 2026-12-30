@@ -1,0 +1,5 @@
+HTL1 V8.0.29 – PAULIX BBPT Import
+
+Vor Update Datensicherung erstellen. Bestehende Installation durch Dateien im ZIP aktualisieren; keine App-Daten löschen. Datenmodell bleibt Schema 4.
+
+Eine bestehende Unterrichtseinheit öffnen und bearbeiten → Speichern und PAULIX importieren. Alternativ über Unterlagen bearbeiten → PAULIX BBPT importieren. In der Lernwerkstatt V3.1 HTL1-Übergabepaket speichern (.bbpt.json), in HTL1 auswählen, Inhalt und Ziel prüfen. PDF-Upload erfolgt über die vorhandene OneDrive-Anmeldung. Ohne OneDrive können Notizen und Titel allein importiert werden. Lösungsblatt und Beurteilungsbogen nicht standardmäßig zugeordnet. Wiederholung desselben Pakets ergänzt fehlende Dokumente ohne doppelte Zuordnung; bestehende Schülerdaten bleiben unverändert.

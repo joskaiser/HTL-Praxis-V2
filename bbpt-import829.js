@@ -1,0 +1,36 @@
+"use strict";
+// PAULIX BBPT transfer. Files are uploaded by the existing OneDrive material workflow.
+const bbptKinds829={worksheet:"Schülerarbeitsblatt",theory:"Theorieunterlage",solution:"Lösungsblatt – LEHRKRAFT",assessment:"Beurteilungsbogen – LEHRKRAFT"};
+function bbptRead829(p){
+ if(!p||p.format!=="PAULIX-BBPT-HTL1"||p.version!==1||typeof p.packageId!=="string"||!/^[a-zA-Z0-9-]{8,100}$/.test(p.packageId)||["constructor","prototype"].includes(p.packageId)||typeof p.title!=="string"||!p.title.trim()||!Array.isArray(p.tasks)||p.tasks.length<1||p.tasks.length>100||!Array.isArray(p.documents)||p.documents.length!==4)throw Error("Kein gültiges PAULIX-BBPT-HTL1-Paket (Version 1).");
+ const str=(s,n=40000)=>String(s??"").slice(0,n);
+ const seen=new Set(),docs=p.documents.map(d=>{
+  if(!d||!Object.hasOwn(bbptKinds829,d.kind)||seen.has(d.kind)||d.mime!=="application/pdf"||typeof d.base64!=="string"||d.base64.length>14000000||typeof d.name!=="string"||!d.name.toLowerCase().endsWith(".pdf"))throw Error("Ungültiges PDF im Paket.");
+  seen.add(d.kind);let raw;try{raw=atob(d.base64)}catch{throw Error("PDF-Daten beschädigt.")}if(!raw.startsWith("%PDF-"))throw Error("Datei ist kein PDF.");
+  return {kind:d.kind,name:str(d.name,140).replace(/[\\/:*?"<>|]/g,"_"),file:new File([Uint8Array.from(raw,c=>c.charCodeAt(0))],str(d.name,140).replace(/[\\/:*?"<>|]/g,"_"),{type:"application/pdf"})};
+ });
+ const tasks=p.tasks.map(t=>{if(!t||typeof t.title!=="string")throw Error("Ungültiger Arbeitsauftrag.");return {title:str(t.title,400),minutes:Math.max(0,Number(t.minutes)||0),difficulty:str(t.difficulty,80),task:str(t.task),practice:str(t.practice),reflection:str(t.reflection),criteria:str(t.criteria),sources:str(t.sources)}});
+ return {packageId:p.packageId,title:str(p.title,400),levelLabel:str(p.levelLabel,160),minutes:Math.max(0,Number(p.minutes)||0),goals:Array.isArray(p.goals)?p.goals.slice(0,101).map(x=>str(x,5000)):[],materials:str(p.materials),tools:str(p.tools),criteria:str(p.criteria),tasks,docs};
+}
+function bbptNote829(p){
+ const header="[PAULIX BBPT · "+p.packageId+"]";
+ return header+"\n"+p.title+"\nAusbildungsstufe: "+p.levelLabel+"\nGeplante Dauer: "+p.minutes+" min ("+(p.minutes/50).toLocaleString("de-AT",{maximumFractionDigits:2})+" UE)\n\nLernziele:\n"+p.goals.join("\n")+"\n\nMaterialbedarf:\n"+p.materials+"\n\nWerkzeug / Schutzmaßnahmen:\n"+p.tools+"\n\nArbeitsaufträge:\n"+p.tasks.map((t,i)=>(i+1)+". "+t.title+" ("+t.minutes+" min, "+t.difficulty+")\n"+t.task+"\nPraxis / Abgabe: "+t.practice+"\nReflexion: "+t.reflection+"\nBeurteilung: "+t.criteria+"\nQuellen: "+t.sources).join("\n\n")+"\n\nÜbergeordnete Beurteilung:\n"+p.criteria;
+}
+function bbptImport829(cid,unitId){
+ const u=state.units.find(x=>x.id===unitId&&x.classId===cid&&!x.archived);if(!u)return alert("Bitte eine aktive Unterrichtseinheit wählen.");
+ let pkg=null;openModal(`<h2>PAULIX BBPT importieren</h2><p><b>${escapeHtml(cls(cid)?.code||"")} · ${fmtDate(u.date)} · ${escapeHtml(u.topic||"")}</b></p><p>In der Lernwerkstatt „HTL1-Übergabepaket speichern“ wählen. Danach die .bbpt.json-Datei auswählen. Bestehende Anwesenheiten, Beurteilungen und Unterlagen bleiben unverändert.</p><div class="field"><label>Übergabepaket</label><input id="bbptFile829" type="file" accept=".json,application/json"></div><div id="bbptPreview829"></div><p id="bbptStatus829" class="small" aria-live="polite"></p><div class="modal-actions"><button class="btn secondary" id="bbptCancel829">Zurück</button><button class="btn" id="bbptCommit829" disabled>Übernehmen</button></div>`);
+ const $=id=>document.getElementById(id),status=$("bbptStatus829"),commit=$("bbptCommit829"),file=$("bbptFile829"),cancel=$("bbptCancel829");
+ cancel.onclick=()=>mediaUnitDialog(cid,unitId);
+ file.onchange=async()=>{commit.disabled=true;pkg=null;$("bbptPreview829").innerHTML="";status.textContent="";try{const f=file.files[0];if(!f)return;if(f.size>45*1024*1024)throw Error("Paket zu groß (maximal 45 MB).");pkg=bbptRead829(JSON.parse(await f.text()));$("bbptPreview829").innerHTML=`<div class="section-card"><h3>${escapeHtml(pkg.title)}</h3><div>${escapeHtml(pkg.levelLabel)} · ${pkg.minutes} min · ${pkg.tasks.length} Aufgaben</div><p>Die Ausbildungsstufe ist eine Information aus der Lernwerkstatt. Zielklasse und Gruppe wurden in HTL1 festgelegt.</p><ul>${pkg.tasks.map(t=>"<li>"+escapeHtml(t.title)+"</li>").join("")}</ul><label class="inline-check"><input id="bbptNotes829" type="checkbox" checked> Aufgaben, Lernziele, Zeit, Material- und Werkzeugbedarf sowie Kriterien zur Einheitsnotiz ergänzen</label><label class="inline-check"><input id="bbptTopic829" type="checkbox"> Globalen Stoff durch Titel des Pakets ersetzen</label><h3>PDF-Unterlagen zuordnen</h3>${pkg.docs.map(d=>`<label class="inline-check"><input type="checkbox" data-bbpt-doc="${d.kind}" ${["worksheet","theory"].includes(d.kind)?"checked":""}> ${escapeHtml(bbptKinds829[d.kind])} · ${Math.ceil(d.file.size/1024)} KB</label>`).join("")}<p class="notice">Lösungsblatt und Beurteilungsbogen sind Lehrkraft-Unterlagen. Nur bei Bedarf zuordnen; zugewiesene PDFs können auch in Berichten verwendet werden. Für PDF-Upload ist OneDrive-Anmeldung erforderlich.</p></div>`;commit.disabled=false;status.textContent="Paket geprüft. Bitte Auswahl kontrollieren."}catch(e){pkg=null;status.textContent=e.message}};
+ commit.onclick=async()=>{if(!pkg)return;const chosen=[...modal.querySelectorAll("[data-bbpt-doc]:checked")].map(el=>el.dataset.bbptDoc);const notes=$("bbptNotes829").checked,topic=$("bbptTopic829").checked;if(!chosen.length&&!notes&&!topic)return alert("Bitte mindestens einen Inhalt auswählen.");if(!confirm("PAULIX-Paket dieser Unterrichtseinheit zuordnen?"))return;commit.disabled=true;cancel.disabled=true;file.disabled=true;let added=0;
+ try{mediaState();u.bbptImports829 ||= {};if(!Object.hasOwn(u.bbptImports829,pkg.packageId))u.bbptImports829[pkg.packageId]={docs:{},notes:false,topic:false};const record=u.bbptImports829[pkg.packageId];
+ for(let kind of chosen){const d=pkg.docs.find(x=>x.kind===kind);let existing=state.library.find(x=>x.id===record.docs[kind])||state.library.find(x=>x.bbptPackage829===pkg.packageId&&x.bbptKind829===kind&&x.bbptUnit829===u.id);
+  if(!existing){status.textContent="OneDrive-Upload: "+bbptKinds829[kind]+" …";existing=await mediaUpload(d.file,mediaUnitPath(u));existing.bbptPackage829=pkg.packageId;existing.bbptKind829=kind;existing.bbptUnit829=u.id;added++}
+  record.docs[kind]=existing.id;mediaAttachUnit(u,existing.id,"","PAULIX BBPT · "+bbptKinds829[kind]);saveState();
+ }
+ if(notes&&!record.notes){const text=bbptNote829(pkg);if(!(u.notes||"").includes("[PAULIX BBPT · "+pkg.packageId+"]"))u.notes=[u.notes,text].filter(Boolean).join("\n\n");record.notes=true}
+ if(topic){u.topic=pkg.title;record.topic=true}saveState();status.textContent="Übernahme abgeschlossen. "+added+" neue PDF-Dateien.";
+ alert("PAULIX-Unterrichtseinheit übernommen. "+added+" neue PDF-Dateien; vorhandene Einheitsdaten wurden beibehalten.");closeModal();render();mediaUnitDialog(cid,unitId);
+ }catch(e){saveState();status.textContent="Nicht vollständig übernommen: "+e.message+" Bereits zugeordnete PDFs bleiben erhalten. Erneut versuchen, um fehlende Dateien zu ergänzen.";commit.disabled=false;cancel.disabled=false;file.disabled=false}
+ };
+}
